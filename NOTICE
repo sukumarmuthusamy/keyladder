@@ -1,0 +1,8 @@
+Keyladder
+Copyright 2026 The Keyladder authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Keyladder does not bundle third-party source code. Its runtime dependencies are
+installed from PyPI and npm under their own licenses; see pyproject.toml,
+uv.lock and web/package-lock.json for the exact versions.

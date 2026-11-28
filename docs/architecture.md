@@ -59,7 +59,10 @@ src/keyladder/
   providers/           adapter interface, openai_compat adapter, anthropic adapter, mock adapter, plugin loader
   protocol/            request/response models for /v1 (OpenAI chat, Anthropic messages), SSE codec, translation
   routing/             requirements, candidate builder, filters, strategies, engine, health/circuit breaker
-  quota/               limit resolution, admission (reserve), settlement, reconciler, cost estimation
+  quota/               limit resolution, admission (reserve), settlement, lease expiry, owner resolution,
+                       cost estimation: every write to the usage ledger
+  services/            inference pipeline, reconciler loop (services/reconciler.py, which calls
+                       quota.admission.expire_leases), config apply, credentials, backups, traces
   observability/       traces, attempts, metrics, logging config (allowlist redaction)
   api/                 routers: v1 (data plane), admin (control plane), health
   evals/               scenario fixtures, runner, report rendering
@@ -75,7 +78,10 @@ Boundary rules (enforced by an import-linter style test):
   normalized request; they cannot choose another provider or touch budgets.
 - `routing/*` is pure logic over snapshots (no DB access); the engine receives a snapshot and returns
   an ordered plan with reasons. This makes the routing simulator exact: the dry-run calls the same code.
-- `quota/*` owns every write to the usage ledger.
+- `quota/*` owns every write to the usage ledger: reserve, settle, release, mark uncertain, adjustments,
+  lease renewal and expiry (the reconciler in `services/` calls `expire_leases`), and the owner's resolve
+  (the admin API calls `resolve`). `tests/test_final_review_fixes.py::test_only_quota_writes_the_usage_ledger`
+  enforces it with an AST check.
 
 ## 3. Domain model
 

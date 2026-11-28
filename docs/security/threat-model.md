@@ -1,0 +1,202 @@
+# Threat model
+
+Scope: Keyladder v0.1 (one process, one owner, local-first). This document covers the control plane and
+the foundations: storage, secrets, the admin API, and the CLI. Data-plane threats such as malicious
+upstream responses, SSRF through adapters, and quota bypass are listed where the foundation provides the
+mitigation. The data-plane implementation owns the rest and must extend this document.
+
+Each test referenced below lives in `tests/`. Running `uv run pytest -q` exercises all of them.
+
+## Assets
+
+| Asset | Where it lives | Why it matters |
+|---|---|---|
+| Provider API keys | `credentials.secret_ciphertext`, envelope-encrypted | Direct financial and account risk at the provider |
+| Master key (KEK) | `KEYLADDER_MASTER_KEY` or `data/master.key` (0600) | Decrypts every provider key |
+| Virtual (gateway) keys | Shown to the client once; stored only as a SHA-256 digest | Spend and quota on the owner's behalf |
+| Owner password and sessions | Argon2id hash; session tokens stored as SHA-256 digests | Full control of the gateway |
+| Setup tokens | Printed on the server console; stored as digests | Whoever uses one first becomes the owner |
+| Configuration (routes, limits, paid switch) | Database | Changing it can enable paid usage or widen access |
+| Usage ledger, traces, audit log | Database | Billing truth, forensics |
+| Backups | Zip archives | Contain everything except the master key |
+
+## Actors
+
+- **Local user** of the same machine. Trusted if they can read `data/`; untrusted otherwise.
+- **Web page in the owner's browser.** Malicious sites can attempt CSRF, DNS rebinding, or reads of a
+  loopback service.
+- **Network attacker.** Only relevant when `KEYLADDER_ALLOW_REMOTE=true`.
+- **Holder of a stolen virtual key.**
+- **Malicious or compromised upstream provider** (error bodies, headers).
+- **Attacker with a copy of the database or a backup** (stolen laptop backup, mis-shared file).
+- **Careless owner** (pastes keys in the wrong place, loses the master key, enables paid usage
+  accidentally).
+
+## Trust boundaries
+
+1. Browser → admin API (`/admin/api`): session cookie, CSRF token, Origin, Host.
+2. Client → data plane (`/v1`): virtual key.
+3. Process → database: plaintext never crosses this boundary for provider secrets.
+4. Process → master key source (environment or file).
+5. Process → upstream providers: decrypted secret, sent only to the provider's configured base URL.
+6. Operator → CLI (local filesystem access implies trust).
+
+## Threats and mitigations (STRIDE)
+
+### Spoofing
+
+| Threat | Mitigation | Tests |
+|---|---|---|
+| Someone other than the owner completes first-run setup | A one-time, 256-bit setup token is printed only to the server console. It is stored as a digest, expires (24 h by default) and is consumed by a conditional `UPDATE … WHERE used_at IS NULL`. Setup requires a same-origin `Origin` and, with remote access, https. Concurrent setups are serialised (SQLite write lock; on PostgreSQL a `FOR UPDATE` lock on the singleton `master_key_state` row), and more than one owner row is refused (review F10). | `test_setup_token_flow`, `test_wrong_token_and_password_policy`, `test_setup_token_expires`, `test_setup_requires_same_origin`, `test_f10_postgres_concurrent_setup_single_owner`, `test_f10_concurrent_setup_single_owner_sqlite` |
+| Password guessing | Argon2id with RFC 9106 parameters, verified in a worker thread; password policy (at least 12 characters, not the username, not repetitive); one generic error for unknown user and wrong password, with a dummy hash spent for unknown users; exponential backoff per username and per IP (5 free attempts, then 1 s, 2 s, 4 s … capped at 15 min). Each attempt is **reserved before verification** (`LoginThrottle.begin`, atomic on the event loop), so concurrent bursts cannot slip past the check. The exponent is clamped and the counter saturates, so the delay arithmetic cannot overflow (review F1). | `test_generic_errors`, `test_throttle`, `TestPasswords`, `TestThrottle`, `TestF1Throttle::*` |
+| Stolen or forged session cookie | Opaque 256-bit tokens stored as SHA-256 digests; `HttpOnly; SameSite=Strict`; `Secure` over HTTPS or when remote access is enabled; idle (60 min) and absolute (12 h) expiry; revocation; password change revokes the other sessions; owner reset revokes all sessions. **The cookie alone is not a credential:** every authenticated admin request must also carry the session's random request token (`X-CSRF-Token`). That token is stored server-side only as a digest and returned only by login/setup, never by `GET /session`, so a cookie leaked to another localhost port cannot be used (review F14). The cookie is named `keyladder_session_<port>`. | `test_idle_expiry`, `test_absolute_expiry`, `test_list_and_revoke`, `test_password_change_revokes_other_sessions`, `test_reset_owner_token`, `test_forged_cookie`, `TestF14RequestToken::*`, `test_get_requires_request_token` |
+| Virtual key used against the admin API | The admin API only accepts the session cookie plus request token. A request with `Authorization`, `x-api-key` or `api-key` is rejected (401 `api_key_not_allowed`), even alongside a valid cookie. | `test_virtual_key_rejected_on_admin`, `test_info_azure_style_api_key_header_rejected` |
+| Virtual key guessing or enumeration | 32-byte random secret; lookup by public id followed by a constant-time digest compare; uniform timing for unknown ids; callers must return one generic error | `TestVirtualKeyFormat`, `TestKeys::test_lifecycle` |
+
+### Tampering
+
+| Threat | Mitigation | Tests |
+|---|---|---|
+| CSRF from a malicious site | The random per-session request token is required on every admin request (missing or wrong: 401 on GET, 403 on mutations). `Origin` (or `Referer`) must equal the served origin exactly (scheme, host and port) or an explicitly trusted one; requests with neither header are rejected. SameSite=Strict adds a further layer. | `test_csrf_required`, `test_wrong_origin_rejected`, `test_missing_origin_rejected_but_referer_accepted`, `test_trusted_origin`, `TestF14RequestToken::test_csrf_token_not_derivable_from_cookie` |
+| DNS rebinding (a malicious domain resolves to 127.0.0.1) | Host-header allowlist (default `localhost`, `127.0.0.1`, `[::1]`) on every request | `TestHostHeader` |
+| Ciphertext swapped between rows, or rolled back to an old version | AES-GCM associated data binds `credential id, provider slug, secret version`. The DEK wrap binds `kek id, credential id, version`. | `test_aad_binds_row`, `test_tampered_ciphertext` |
+| Backup modified before restore (planted owner, session, key or provider override) | Format v2 archives carry an HMAC-SHA256 over the canonical manifest (which holds every table's SHA-256), keyed by an HKDF subkey of the master key. It is verified before any table is parsed, and unauthenticated (v1) archives are refused. Restore also refuses more than one owner row, revokes every restored session and invalidates unused setup tokens (review F5). | `test_tampered_archive_rejected`, `TestF5BackupAuthentication::*` |
+| Lost updates or races in counters, uniqueness checks or admission | `write_tx` takes the SQLite write lock up front (`BEGIN IMMEDIATE`); on PostgreSQL, `SELECT … FOR UPDATE` in ascending id order | `test_begin_immediate_serializes_writers`, `test_second_writer_waits_for_first`, `test_postgres_migration_and_for_update`, `test_lock_rows_for_update_orders_by_id` |
+| A shared config document redirects a built-in provider's keys (`providers: [{slug: openai, custom: true, base_url: https://attacker…}]`) | Provider configuration has one write path, `services.providers.upsert_provider_config`, used by the admin endpoints and by import/apply. Built-in slugs can never be custom, `base_url`/`is_local` exist only on custom rows, and the custom flag never flips. A legacy custom row on a built-in slug is shown as an `anomaly`, refuses updates, is deletable, and is ignored by every consumer (`custom_base_url_for`, the credential tester, `services/snapshot.resolve_provider`) (review F2). | `TestF2ProviderShadowing::*` |
+| A failed restore destroys the installation | Drop, migrate-to-revision, inserts and upgrade-to-head run in one transaction on one connection (transactional DDL on both backends). `--force` writes a pre-restore backup first; the CLI reports database errors in one line (review F6). | `TestF6AtomicRestore::*` |
+| "Remove demo data" deletes owner objects with demo-like names | Demo removal deletes only the ids the seed recorded when it created them (`app_settings._demo_objects`), never by name prefix; legacy seeds are adopted only by an exact match on the pre-apply state; the audit lists the removed names (review N7). | `TestN7DemoRemoval::*` |
+| Inconsistent limits (reserve above cap, bad timezone) | API validation plus database CHECK constraints | `TestLimits::test_validation`, `test_constraints_enforced` |
+| Oversized or chunked request bodies | Content-Length check, and chunked bodies are buffered up to `MAX_BODY_BYTES` before the app sees them (413) | `test_body_limit_content_length` |
+| Accidental paid usage | Off by default. Turning it on needs explicit confirmation **on every path**: `PATCH /settings` (`confirm_paid_usage`), config import (`confirm_paid_usage`) and `keyladder apply` (`--confirm-paid-usage`). All of them go through `app_settings.apply_settings`, which emits `settings.paid_usage` (and per-key `settings.update`) audit events. Each credential must also opt in (`paid_allowed`, default false). (review F3). | `test_paid_usage_requires_confirmation`, `TestF3PaidUsageViaImport::test_import_paid_usage_requires_confirmation` |
+
+### Repudiation
+
+| Threat | Mitigation | Tests |
+|---|---|---|
+| A change cannot be attributed | Every mutation writes an `audit_events` row with actor, action, resource, request id and a keyed IP hash. Failed logins are audited without the typed password. | `audit_actions` assertions throughout `test_admin_api.py`, `test_failed_login_audited_without_password`, `test_audit_pagination_and_filters` |
+
+### Information disclosure
+
+| Threat | Mitigation | Tests |
+|---|---|---|
+| Provider secret in API responses | Response models never include secret, ciphertext or DEK fields. Only a 12-hex keyed fingerprint and the last 4 characters (none for short secrets) are shown. Bulk import never echoes values. Validation errors never echo input. | `test_create_never_returns_secret`, `test_bulk_import`, `test_validation_errors_do_not_echo_input`, `test_owner_cannot_read_ciphertext_columns`, `test_secrets_never_leak_anywhere` |
+| Provider secret in logs | Allowlist log filter (unknown `extra` fields are dropped; messages and tracebacks are scrubbed); `redact_secrets` for the `sk-`, `sk-ant-`, `sk-or-`, `AIza`, `gsk_`, `nvapi-`, `hf_`, `xai-`, `kl-`, `Bearer`/`Basic` and `key=` shapes; access log records the path without the query string; uvicorn access log disabled | `test_log_filter_allowlists_fields_and_scrubs`, `TestRedaction`, `test_secrets_never_leak_anywhere`, `TestEnvImport::test_idempotent_and_conflict` |
+| Upstream error text carries a key (for example "invalid key sk-…") | `redact_for_storage()` also scrubs the exact secret used, and truncates the text. It is applied to tester output before storage. The data plane must use it for all upstream text. | `test_tester_default_and_injected`, `test_exact_secret_and_truncation` |
+| Database file or backup stolen | Provider secrets are envelope-encrypted; the master key is stored separately and is never in backups. Password, session, setup-token and virtual-key values are stored only as hashes. | `test_secrets_never_leak_anywhere` (scans `keyladder.db*`), `TestBackup::test_round_trip` |
+| Stack traces or internals in errors | Central exception handlers plus an innermost error-boundary middleware: generic 500 envelopes carrying a request id; `/health/ready` reports no internals | `test_unhandled_errors_have_no_stack_trace`, `TestHealth` |
+| Cross-origin reads, clickjacking | No CORS on any route; CSP `default-src 'self'; frame-ancestors 'none'`; `X-Frame-Options: DENY`; `nosniff`; `Referrer-Policy: no-referrer` (keeps the `/setup?token=` URL out of referrers); `Cache-Control: no-store` on API responses (plaintext virtual keys are never cached) `/index.html` gets the same nonce CSP and `no-store` as the SPA fallback (review I2). `/openapi.json` is served only to the signed-in owner, and there is no `/docs`/`/redoc` (review I3). | `test_security_headers`, `test_no_cors_on_admin`, `TestKeys::test_lifecycle`, `TestI2IndexHtml::*`, `TestI3OpenApi::*` |
+| Path traversal through the SPA static handler | Paths are resolved and must stay under the static root; API prefixes never fall back to the SPA | `test_history_fallback_and_assets` |
+| Local users read the database (owner hash, traces, audit) | On POSIX, the data and backup directories are created 0700 and the SQLite file is pre-created 0600 (SQLite gives `-wal`/`-shm` the same mode); existing files are tightened, and an existing data dir that is open to others is logged. On Windows, POSIX modes do not apply: keep `KEYLADDER_DATA_DIR` inside your user profile (for example `%LOCALAPPDATA%\\keyladder`), or restrict it with `icacls <dir> /inheritance:r /grant:r %USERNAME%:F` (review F8). | `test_f8_data_dir_and_db_private` |
+| Remote sign-in over plain http (setup token, password and cookie in clear text) | With `ALLOW_REMOTE`, setup/login from a non-loopback client over http returns 400 `tls_required` before the setup token is consumed. `KEYLADDER_TRUSTED_PROXIES` makes uvicorn honour `X-Forwarded-Proto/For` from a TLS-terminating proxy. `KEYLADDER_INSECURE_HTTP=true` is an explicit, loudly warned opt-out (the cookie is then not `Secure`) (review F11). | `TestF11RemotePlainHttp::*` |
+| Container-local access trusts too much (Docker: browser traffic arrives from the bridge gateway) | `KEYLADDER_CONTAINER_LOCAL` (the default gateway as a /32) / `KEYLADDER_LOCAL_PEERS`. Off by default; private ranges only, at most IPv4 /24 or IPv6 /120 (`0.0.0.0/0`, public, link-local and documentation ranges refused). The setting affects **only** the TLS-required check and the cookie `Secure` flag. It cannot be combined with `TRUSTED_PROXIES`, so `X-Forwarded-For` can never make a client local. The default route must have destination 0 **and** mask 0 with RTF_UP and RTF_GATEWAY set, lowest metric first (VPN split routes are ignored), and a malformed route table is a clean error (review N9). It fails closed when the gateway is unknown or not private, logs a startup notice, and `compose.yaml` publishes only `127.0.0.1:8787` (pinned by a test). | `tests/test_local_peers.py`, `tests/test_packaging.py::TestCompose`, `TestN9RouteParsing::*` |
+| A pasted secret is stored as a credential *name* (bulk import) | Strict parser: names are at most 64 characters and are refused if they look like a key; secrets must be at least 8 characters and not just `=` padding. Invalid lines echo neither the provider, the name nor the secret (review F13). | `TestF13BulkImport::*` |
+| Database errors leak bound values into logs or exceptions | The engine uses `hide_parameters=True`; audit `details` are checked for secret-like keys inside nested dicts and lists Driver loggers (`aiosqlite`, `asyncpg`, `sqlalchemy.*`) are pinned to WARNING and their lower records are dropped by the log filter, so `KEYLADDER_LOG_LEVEL=DEBUG` never prints SQL parameters (review I1). | `test_info_sql_parameters_hidden`, `test_info_audit_details_checked_inside_lists`, `TestI1NoSqlParameterLogging::*` |
+| Server environment exfiltrated through config import or apply (for example `${AWS_SECRET_ACCESS_KEY}` or `${KEYLADDER_MASTER_KEY}` as a secret) | The admin API import rejects secret references entirely. `keyladder apply` only resolves `KEYLADDER_SECRET_*` / `KEYLADDER_CREDENTIAL__*` variables, or names declared with `--allow-env`; Keyladder settings are never allowed. The plan prints `secret <credential> <- ${VAR}` for every reference, and a warning appears when a secret flows to a custom provider created by the same document (review F9). | `test_export_import_round_trip`, `test_apply_rejects_bad_documents`, `TestF9EnvRefs::*` |
+| Owner points a custom endpoint at an internal service (SSRF) | One validator for every path (`services.providers.validate_custom_base_url`, which delegates to `catalog.egress.validate_base_url`). It refuses ambiguous numeric hosts (`2130706433`, `0x7f000001`, `127.1`), userinfo, queries and fragments; metadata endpoints, link-local and reserved ranges always; and loopback, private and local names unless the endpoint is `is_local`. A local endpoint given as a literal must be loopback, RFC 1918 or ULA (CGNAT refused). Non-local endpoints need https (review F4). NAT64 (`64:ff9b::/96`) and IPv4-translated forms are judged by the embedded IPv4; local-use NAT64 and IPv4-compatible forms are refused, at config time and in the connect-time EgressGuard (review N8). `settings.base_url` overrides on overridable built-ins (ollama, custom_openai, mock) go through the same validator; the listing and the import plan show the effective URL (review N4). | `TestF4BaseUrl::*`, `TestN8EmbeddedIPv4::*`, `TestN4SettingsBaseUrl::*` |
+
+### Denial of service
+
+| Threat | Mitigation | Tests |
+|---|---|---|
+| Large request bodies | `MAX_BODY_BYTES` (10 MiB by default) | `test_body_limit_content_length` |
+| Login flood | Atomic throttle (reserved attempts), with bounded memory (at most 10,000 entries, pruned) Blocked entries are never evicted; a table full of blocks refuses new remote keys (fail closed) while loopback keeps a small reserve; IPv6 is keyed by /64 (review N1). | `TestThrottle`, `TestF1Throttle::test_concurrent_login_burst_is_throttled`, `TestN1ThrottleEviction::*` |
+| Unbounded list queries or parameters | Every growing list is paginated (limit at most 200 or 500, `offset` at most 10,000,000, cursors at most 64 characters, giving 400 instead of a 500); audit and trace lists use keyset cursors (review F12) | `test_audit_pagination_and_filters`, `test_f12_huge_offset_is_rejected` |
+| SQLite lock contention | WAL plus `busy_timeout=10s`; write transactions are short and take the lock up front | `test_second_writer_waits_for_first` |
+
+### Elevation of privilege
+
+| Threat | Mitigation | Tests |
+|---|---|---|
+| Unauthenticated access to any admin route | A router-level dependency on every route; unknown admin paths authenticate before returning 404 (no surface probing). A test enumerates every OpenAPI admin operation. | `test_every_admin_route_requires_auth`, `test_unknown_admin_path_requires_auth_then_404` |
+| Remote exposure by accident | Binding to a non-loopback address is refused unless `ALLOW_REMOTE=true`; the mock upstream binds to loopback only | `test_refuses_remote_bind_without_opt_in`, `test_serve_refuses_remote_bind`, `test_mock_upstream_loopback_only` |
+| Mass-assignment of unexpected fields | Every request model uses `extra="forbid"` | `test_unknown_fields_rejected` |
+
+## Key management (fail closed)
+
+- **First run.** A key file is generated only when the database has never been initialised with a key
+  **and** holds no credentials. A loud log message says to back it up. The file is created with
+  `O_EXCL` and mode 0600 (`test_first_run_generates_0600_key`).
+- **Missing or wrong key.** A missing key, or a key different from the one the database canary was made
+  with, stops startup with `master_key_missing` or `master_key_mismatch`. Nothing is generated, wiped or
+  re-encrypted (`test_missing_key_fails_closed_without_wiping`, `test_wrong_key_fails_closed`).
+- **Rotation (crash-safe at every step; review F7).** Rotation proceeds in this order:
+  1. Take a pre-rotation backup, sealed with the current key.
+  2. Write the current key durably to `master.key.bak-<ts>` (0600, fsynced). It is kept until the
+     operator deletes it.
+  3. Write the new key to `master.key.new` (or the `--output` file for env-based keys), then fsync the
+     file and its directory **before** the database commit.
+  4. In one transaction, shielded from cancellation: verify the old key against the canary, decrypt every
+     credential (self-test), re-wrap its DEK, verify the re-wrapped secret, recompute its fingerprint, and
+     replace the canary. Any failure rolls everything back (`test_refuses_on_corrupt_credential`).
+  5. If anything fails, re-read the database. The pending key is deleted **only** if the database still
+     uses the old key; otherwise it is kept and a recovery message is logged.
+  6. Atomically rename `.new` over `master.key` and fsync the directory.
+  - Startup promotes a `.new` file that verifies against the database, and renames (never deletes) a
+    stale `.new` that does not.
+  - Fault injection covers every step (`TestF7RotationCrashSafety::*`,
+    `test_interrupted_rotation_is_completed_on_startup`).
+- **Restore.** Restore first authenticates the archive (MAC) and checks the key against the backup's canary
+  and every credential. It then refuses more than one owner, revokes sessions, and restores atomically
+  (`test_restore_requires_matching_key`, `test_backup_restore_and_rotation`, `TestF5BackupAuthentication::*`,
+  `TestF6AtomicRestore::*`).
+
+## Test hygiene
+
+`tests/conftest.py` installs a network guard. It fails any socket connection or DNS lookup to a
+non-loopback address, and it removes proxy environment variables, because a loopback proxy would
+otherwise tunnel past the socket check. No test uses real API keys (`tests/test_network_guard.py`).
+
+## Residual risks (honest list)
+
+1. **Anyone who can read `data/`** (or the process environment) gets the master key and the database.
+   That defeats envelope encryption. Encryption protects database copies and backups, not a compromised
+   host. OS keychain integration is not implemented.
+2. **Login throttling is in memory.** It resets on restart, and per-username backoff lets an attacker who
+   can reach the login endpoint delay the owner's sign-in for up to 15 minutes at a time. This is
+   acceptable for the loopback default; with `ALLOW_REMOTE`, put the admin UI behind a reverse proxy with
+   its own authentication or rate limiting.
+3. **SSRF via hostnames and DNS rebinding.** Configuration-time validation does not resolve hostnames.
+   A public name that resolves (now or later) to a private address passes it. The data-plane egress
+   layer re-checks resolved addresses before connecting; connections are not pinned to the validated IP.
+4. **Localhost is shared across ports.** Browsers send the `keyladder_session_<port>` cookie to *every*
+   port on `localhost`/`127.0.0.1`, so a hostile or log-leaking local web app can capture it.
+   - Without the request token (origin-scoped storage, sent as a header), the cookie is useless. However,
+     JavaScript running *on the Keyladder origin* (an XSS) could read that token.
+   - A local process that can read the owner's browser profile defeats both.
+   - Mitigation: use a dedicated hostname such as `keyladder.localhost` (add it to
+     `KEYLADDER_ALLOWED_HOSTS`) to keep Keyladder's cookies apart from other localhost apps.
+   - Compatibility: the dashboard must store the token from the login/setup response and send it on
+     every request; a lost token means signing in again.
+5. **`redact_secrets` is best-effort pattern matching.** Unusual key formats are only scrubbed when the
+   exact secret is passed in (`extra_secrets`). The structured-log allowlist is the primary control.
+6. **The setup token is shown in the console and in the URL.** Anyone who can read the server's console or
+   logs before setup completes can claim the owner account. `Referrer-Policy: no-referrer` and query-free
+   access logs limit further spread.
+7. **No TLS in-process.** HSTS is only sent when the request is https, either directly or through
+   `KEYLADDER_TRUSTED_PROXIES`. `KEYLADDER_INSECURE_HTTP=true` deliberately gives up transport security
+   for remote sign-in.
+   - **Container-local mode relies on the port mapping.** If someone publishes the container port on all
+     interfaces (`8787:8787`) while `KEYLADDER_CONTAINER_LOCAL`/`LOCAL_PEERS` is set, LAN clients arrive
+     through the same gateway and are treated as local: http sign-in, non-`Secure` cookie. Keyladder cannot
+     see the host-side mapping. Mitigations: the compose file and docs pin `127.0.0.1:`, the setting is off
+     in the image, and a startup notice is logged. Other containers on the same Docker network use their own
+     addresses, not the gateway, so they are not trusted.
+8. **Restore and rotation require the server to be stopped.** They are CLI-only and are not guarded by a
+   lock against a running server on the same database. Running them concurrently with the server is
+   unsupported.
+9. **Single-owner enforcement is application-level.** It relies on the setup lock and an owner count
+   check; there is no schema constraint. A database writer outside Keyladder can still insert owners.
+10. **Old backups.** Archives made before format v2 are unauthenticated and are refused; re-create
+    backups after upgrading. Backups are bound to the master key that made them, so rotate, then back up
+    again.
+11. **Windows.** Restrictive ACLs are not set automatically; follow the guidance above.
+12. **Retention.** `trace_retention_days` and `audit_retention_days` are stored, but no pruning job exists
+    yet; the integration reconciler must implement it. Until then, traces grow without bound.
+    (Implemented since: `services/reconciler.py` prunes traces and audit events by retention.)
+13. **Audit log integrity.** The owner (or anyone with database access) can delete audit rows; there is no
+    hash chain or signing.
+14. **CSP style nonce for the dashboard.** The policy is `style-src 'self'` everywhere. Only the SPA's
+    HTML document adds a per-response `'nonce-…'` (also exposed as `<meta name="csp-nonce">`), because
+    Radix menus, popovers and selects inject one scroll-lock `<style>` element at runtime. Any script
+    on the page can read that nonce; scripts are still restricted to same-origin files.
+15. **Single owner.** There are no roles, MFA or WebAuthn in v1.
