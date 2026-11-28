@@ -1,0 +1,81 @@
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.skip {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  translate: 0 -200%;
+}
+.skip:focus {
+  translate: 0 0;
+  color: var(--on-ink);
+}
+.sidebar {
+  /* The column stretches to the full page height (background), its content stays in view. */
+  align-self: stretch;
+  min-height: 100dvh;
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.sidebarInner {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1320px;
+  padding: var(--space-6) var(--space-6) var(--space-12);
+}
+.main:focus {
+  outline: none;
+}
+.progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 90;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--focus), transparent);
+  background-size: 50% 100%;
+  animation: load 1s linear infinite;
+}
+@keyframes load {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+.mobileNav {
+  background: var(--surface-2);
+}
+@media (max-width: 959px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    display: none;
+  }
+  .main {
+    padding: var(--space-4) var(--space-4) var(--space-10);
+  }
+}

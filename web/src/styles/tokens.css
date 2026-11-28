@@ -1,0 +1,230 @@
+/*
+ * Keyladder design tokens.
+ *
+ * Single source of truth for color, type, space, radius and motion. Components
+ * only reference these variables. Themes:
+ *   - no [data-theme] on <html>      → follows prefers-color-scheme
+ *   - [data-theme="light" | "dark"]  → manual override (any element; the gallery scopes it)
+ *
+ * Contrast is enforced by src/styles/tokens.contrast.test.ts, which parses this
+ * file. Keep each theme block a flat list of `--name: #hex;` declarations.
+ */
+
+:root {
+  /* type */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
+    Arial, sans-serif;
+  --font-mono:
+    ui-monospace, 'SF Mono', SFMono-Regular, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas,
+    'Liberation Mono', monospace;
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-md: 0.875rem; /* 14 base */
+  --text-lg: 1rem; /* 16 */
+  --text-xl: 1.25rem; /* 20 */
+  --text-2xl: 1.5rem; /* 24 */
+  --leading-tight: 1.25;
+  --leading: 1.45;
+  --weight-regular: 400;
+  --weight-medium: 520;
+  --weight-semibold: 620;
+
+  /* space (4px grid) */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* shape */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --control-h-sm: 28px;
+  --control-h: 32px;
+  --control-h-lg: 40px;
+  --sidebar-w: 232px;
+  --topbar-h: 48px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 90ms;
+  --dur: 160ms;
+
+  --z-sticky: 10;
+  --z-overlay: 40;
+  --z-toast: 60;
+  --z-tooltip: 70;
+}
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-2: #f0f0ec;
+  --surface-3: #e6e6e1;
+  --border: #e0e0da;
+  --border-strong: #c9c9c2;
+  --border-input: #85878f;
+  --text: #16171b;
+  --text-2: #464951;
+  --text-3: #62656e;
+  --text-inverse: #ffffff;
+  --accent: #2348c7;
+  --accent-hover: #1b3aa6;
+  --accent-soft: #e9eefc;
+  --accent-text: #ffffff;
+  --focus: #2348c7;
+  --ink: #16171b;
+  --ink-hover: #2e3038;
+  --on-ink: #ffffff;
+  --overlay: #16171b8c;
+
+  --neutral-fg: #4b4e57;
+  --neutral-bg: #ecece8;
+  --neutral-border: #c9c9c2;
+  --neutral-solid: #7b7e87;
+  --info-fg: #1f4fb8;
+  --info-bg: #e8effc;
+  --info-border: #b3c7f2;
+  --info-solid: #2f62d6;
+  --success-fg: #156038;
+  --success-bg: #e4f3e9;
+  --success-border: #a6d4b6;
+  --success-solid: #1f8a4c;
+  --warning-fg: #834600;
+  --warning-bg: #fcf0db;
+  --warning-border: #ecc98e;
+  --warning-solid: #b86e00;
+  --danger-fg: #b0241a;
+  --danger-bg: #fcebe8;
+  --danger-border: #f0b8b0;
+  --danger-solid: #d0362a;
+  --violet-fg: #5a3db5;
+  --violet-bg: #efebfb;
+  --violet-border: #cbbff1;
+  --violet-solid: #6e4fd6;
+
+  --meter-used: #3d4048;
+  --meter-track: #e6e6e1;
+  --meter-reserve: #b86e00;
+  --code-bg: #f3f3ef;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e0f12;
+  --surface: #15161a;
+  --surface-2: #1c1d22;
+  --surface-3: #25272d;
+  --border: #2a2c33;
+  --border-strong: #3a3d45;
+  --border-input: #6c6f79;
+  --text: #ececee;
+  --text-2: #b6b8bf;
+  --text-3: #92959e;
+  --text-inverse: #0e0f12;
+  --accent: #86a6ff;
+  --accent-hover: #a4bcff;
+  --accent-soft: #1a2340;
+  --accent-text: #0e0f12;
+  --focus: #86a6ff;
+  --ink: #ececee;
+  --ink-hover: #ffffff;
+  --on-ink: #0e0f12;
+  --overlay: #000000a6;
+
+  --neutral-fg: #b6b8bf;
+  --neutral-bg: #23252b;
+  --neutral-border: #3a3d45;
+  --neutral-solid: #80838d;
+  --info-fg: #93b4ff;
+  --info-bg: #172240;
+  --info-border: #2e4580;
+  --info-solid: #6f95ff;
+  --success-fg: #74d394;
+  --success-bg: #11271a;
+  --success-border: #24563a;
+  --success-solid: #3fb36a;
+  --warning-fg: #f1b860;
+  --warning-bg: #2b2011;
+  --warning-border: #5e4420;
+  --warning-solid: #d9952d;
+  --danger-fg: #ff8f83;
+  --danger-bg: #331614;
+  --danger-border: #6d2a24;
+  --danger-solid: #ec5b4e;
+  --violet-fg: #bca9ff;
+  --violet-bg: #221b39;
+  --violet-border: #45367a;
+  --violet-solid: #9a80ff;
+
+  --meter-used: #c9cbd1;
+  --meter-track: #2a2c33;
+  --meter-reserve: #d9952d;
+  --code-bg: #1a1b20;
+}
+
+/* System preference applies only when the user has not chosen a theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #0e0f12;
+    --surface: #15161a;
+    --surface-2: #1c1d22;
+    --surface-3: #25272d;
+    --border: #2a2c33;
+    --border-strong: #3a3d45;
+    --border-input: #6c6f79;
+    --text: #ececee;
+    --text-2: #b6b8bf;
+    --text-3: #92959e;
+    --text-inverse: #0e0f12;
+    --accent: #86a6ff;
+    --accent-hover: #a4bcff;
+    --accent-soft: #1a2340;
+    --accent-text: #0e0f12;
+    --focus: #86a6ff;
+    --ink: #ececee;
+    --ink-hover: #ffffff;
+    --on-ink: #0e0f12;
+    --overlay: #000000a6;
+
+    --neutral-fg: #b6b8bf;
+    --neutral-bg: #23252b;
+    --neutral-border: #3a3d45;
+    --neutral-solid: #80838d;
+    --info-fg: #93b4ff;
+    --info-bg: #172240;
+    --info-border: #2e4580;
+    --info-solid: #6f95ff;
+    --success-fg: #74d394;
+    --success-bg: #11271a;
+    --success-border: #24563a;
+    --success-solid: #3fb36a;
+    --warning-fg: #f1b860;
+    --warning-bg: #2b2011;
+    --warning-border: #5e4420;
+    --warning-solid: #d9952d;
+    --danger-fg: #ff8f83;
+    --danger-bg: #331614;
+    --danger-border: #6d2a24;
+    --danger-solid: #ec5b4e;
+    --violet-fg: #bca9ff;
+    --violet-bg: #221b39;
+    --violet-border: #45367a;
+    --violet-solid: #9a80ff;
+
+    --meter-used: #c9cbd1;
+    --meter-track: #2a2c33;
+    --meter-reserve: #d9952d;
+    --code-bg: #1a1b20;
+  }
+}

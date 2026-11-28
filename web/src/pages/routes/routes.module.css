@@ -1,0 +1,33 @@
+.targets {
+  display: grid;
+  gap: var(--space-2);
+}
+.target {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.index {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-right: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+.targetFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: var(--space-3);
+}
+.targetActions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

@@ -1,0 +1,138 @@
+.notice {
+  font-size: var(--text-md);
+}
+.categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.scenarioList {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow: auto;
+}
+.progress {
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--meter-track);
+}
+.progressBar {
+  display: block;
+  height: 100%;
+  background: var(--info-solid);
+  transition: width var(--dur) var(--ease);
+}
+.resultChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+.gates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-3);
+}
+.gate {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-top-width: 3px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.gate_pass {
+  border-top-color: var(--success-solid);
+}
+.gate_fail {
+  border-top-color: var(--danger-solid);
+}
+.gate_recorded {
+  border-top-color: var(--info-solid);
+}
+.gate_not_measured {
+  border-top-style: dashed;
+  border-top-color: var(--neutral-solid);
+  background: var(--surface-2);
+}
+.gateHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.gateTitle {
+  font-size: var(--text-sm);
+  text-transform: capitalize;
+}
+.gateValue {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+}
+.gateValueMuted {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.failing summary {
+  cursor: pointer;
+  font-size: var(--text-xs);
+}
+.failing ul {
+  padding-left: var(--space-4);
+  list-style: disc;
+  font-size: var(--text-xs);
+}
+.scenarios {
+  display: grid;
+}
+.scenario {
+  border-bottom: 1px solid var(--border);
+}
+.scenario:last-child {
+  border-bottom: 0;
+}
+.scenarioHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.scenarioHead:hover {
+  background: var(--surface-2);
+}
+.scenarioHead:focus-visible {
+  outline-offset: -2px;
+}
+.scenarioMeta {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.scenarioBody {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.value {
+  margin: 0;
+  max-width: 320px;
+  max-height: 160px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

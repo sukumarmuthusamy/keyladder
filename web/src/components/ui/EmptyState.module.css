@@ -1,0 +1,45 @@
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-10) var(--space-6);
+  text-align: center;
+}
+.compact {
+  padding: var(--space-6) var(--space-4);
+}
+.icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.icon svg {
+  width: 18px;
+  height: 18px;
+}
+.title {
+  font-size: var(--text-lg);
+}
+.compact .title {
+  font-size: var(--text-md);
+}
+.description {
+  max-width: 56ch;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}

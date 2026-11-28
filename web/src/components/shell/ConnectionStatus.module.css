@@ -1,0 +1,52 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+/* Shape differs per state too: solid dot, ring, hollow square. */
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+.connected .dot {
+  background: var(--success-solid);
+}
+.reconnecting .dot {
+  border: 2px solid var(--warning-solid);
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+.unreachable,
+.offline {
+  border-color: var(--danger-border);
+  color: var(--danger-fg);
+}
+.unreachable .dot,
+.offline .dot {
+  border-radius: 1px;
+  border: 2px solid var(--danger-solid);
+}
+@keyframes pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 640px) {
+  .connected .text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .connected {
+    padding: 0 var(--space-2);
+  }
+}

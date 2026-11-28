@@ -1,0 +1,59 @@
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--topbar-h);
+  padding: 0 var(--space-4) 0 var(--space-6);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.menuButton {
+  display: none;
+}
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-h);
+  max-width: 180px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-2);
+}
+.account:hover,
+.account[data-state='open'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.account:focus-visible {
+  border-radius: var(--radius);
+}
+.accountName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 959px) {
+  .topbar {
+    padding: 0 var(--space-3);
+  }
+  .menuButton {
+    display: inline-grid;
+  }
+}
+@media (max-width: 640px) {
+  .accountName {
+    display: none;
+  }
+}

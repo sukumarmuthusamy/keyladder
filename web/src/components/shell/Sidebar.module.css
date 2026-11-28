@@ -1,0 +1,86 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  height: var(--topbar-h);
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+}
+.brand:focus-visible {
+  outline-offset: -2px;
+}
+.nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-2) var(--space-4);
+}
+.group + .group {
+  margin-top: var(--space-4);
+}
+.groupLabel {
+  padding: 0 var(--space-2) var(--space-1);
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+.link:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.link:focus-visible {
+  outline-offset: -2px;
+}
+.icon {
+  flex: none;
+  color: var(--text-3);
+}
+.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  box-shadow: 0 0 0 1px var(--border);
+}
+/* Active rung marker — echoes the lit rung of the logo. */
+.active::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--ink);
+}
+.active .icon {
+  color: var(--text);
+}
+.footer {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.footer code {
+  color: var(--text-2);
+}

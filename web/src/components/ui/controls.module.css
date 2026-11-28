@@ -1,0 +1,83 @@
+/* Shared look for text-like controls (Input, PasswordInput, Textarea, Select). */
+.control {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-md);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+.control::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+.control:hover:not(:disabled) {
+  border-color: var(--text-3);
+}
+.control:focus-visible,
+.control:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+  border-color: var(--focus);
+}
+.control[aria-invalid='true'] {
+  border-color: var(--danger-solid);
+  box-shadow: inset 3px 0 0 var(--danger-solid);
+}
+.control:disabled {
+  background: var(--surface-2);
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.control[readonly] {
+  background: var(--surface-2);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.textarea {
+  height: auto;
+  min-height: 80px;
+  padding: var(--space-2) var(--space-3);
+  line-height: var(--leading);
+  resize: vertical;
+}
+.select {
+  appearance: none;
+  padding-right: var(--space-8);
+  background-image: none;
+  cursor: pointer;
+}
+.selectWrap {
+  position: relative;
+  display: block;
+}
+.selectChevron {
+  position: absolute;
+  right: var(--space-2);
+  top: 50%;
+  translate: 0 -50%;
+  pointer-events: none;
+  color: var(--text-3);
+}
+.affixWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.affixWrap .control {
+  padding-right: calc(var(--control-h) + var(--space-1));
+}
+.affix {
+  position: absolute;
+  right: 1px;
+  top: 50%;
+  translate: 0 -50%;
+}

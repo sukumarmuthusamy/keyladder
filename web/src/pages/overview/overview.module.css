@@ -1,0 +1,45 @@
+.steps {
+  display: grid;
+  gap: 0;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.steps li:last-child {
+  border-bottom: 0;
+}
+.stepIcon {
+  display: inline-flex;
+  color: var(--text-3);
+}
+.done .stepIcon {
+  color: var(--success-fg);
+}
+.done a {
+  color: var(--text-2);
+}
+.next .stepIcon {
+  color: var(--info-fg);
+}
+.stepText {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.danger {
+  flex: none;
+  color: var(--danger-fg);
+}
+.warning {
+  flex: none;
+  color: var(--warning-fg);
+}
+.info {
+  flex: none;
+  color: var(--info-fg);
+}

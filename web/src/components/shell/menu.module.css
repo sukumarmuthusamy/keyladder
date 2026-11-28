@@ -1,0 +1,62 @@
+.content {
+  z-index: var(--z-overlay);
+  min-width: 200px;
+  padding: var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 10px 32px rgb(0 0 0 / 0.16);
+}
+.label {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+.label strong {
+  display: block;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: var(--text-md);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+}
+.item[data-highlighted] {
+  background: var(--surface-2);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.item[data-disabled] {
+  color: var(--text-3);
+  cursor: not-allowed;
+}
+.item svg {
+  color: var(--text-3);
+}
+.indicator {
+  margin-left: auto;
+  display: inline-flex;
+}
+.indicator svg {
+  color: var(--text);
+}
+.separator {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--border);
+}
+.destructive,
+.destructive svg {
+  color: var(--danger-fg);
+}

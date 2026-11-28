@@ -1,0 +1,112 @@
+.meter {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.figure {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.big {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+}
+.muted {
+  color: var(--text-3);
+}
+.track {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-input);
+  border-radius: 3px;
+  background: var(--meter-track);
+}
+.seg {
+  position: relative;
+  height: 100%;
+}
+.used {
+  background: var(--meter-used);
+}
+.free {
+  background: var(--surface);
+}
+.uncertain {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(-45deg, var(--meter-used) 0 2px, var(--surface) 2px 4px);
+}
+/* Protected reserve: hatched band, separated by a solid divider so it never reads as "free". */
+.reserveBand {
+  position: relative;
+  height: 100%;
+  border-left: 2px solid var(--meter-reserve);
+  background:
+    repeating-linear-gradient(45deg, var(--meter-reserve) 0 1.5px, transparent 1.5px 5px),
+    var(--surface);
+}
+.reserveUsed {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--meter-reserve);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.swatch {
+  width: 12px;
+  height: 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 2px;
+}
+.swUsed {
+  background: var(--meter-used);
+}
+.swFree {
+  background: var(--surface);
+}
+.swReserve {
+  border-color: var(--meter-reserve);
+  background:
+    repeating-linear-gradient(45deg, var(--meter-reserve) 0 1.5px, transparent 1.5px 4px),
+    var(--surface);
+}
+.swUncertain {
+  background: repeating-linear-gradient(-45deg, var(--meter-used) 0 2px, var(--surface) 2px 4px);
+}
+.reset {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}

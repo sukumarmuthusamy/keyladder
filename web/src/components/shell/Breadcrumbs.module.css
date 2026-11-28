@@ -1,0 +1,33 @@
+.nav {
+  min-width: 0;
+}
+.list {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.item {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+.sep {
+  margin: 0 var(--space-1);
+  color: var(--text-3);
+}
+.section {
+  color: var(--text-3);
+}
+.current {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+@media (max-width: 640px) {
+  .item:not(:last-child) {
+    display: none;
+  }
+}

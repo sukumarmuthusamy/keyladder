@@ -1,0 +1,143 @@
+.scroller {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 2px 2px var(--space-2);
+}
+.chain {
+  display: flex;
+  gap: var(--space-2);
+}
+.vertical {
+  flex-direction: column;
+}
+.horizontal {
+  flex-direction: row;
+  align-items: stretch;
+  width: max-content;
+}
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.vertical .step {
+  padding-left: 0;
+}
+.vertical .step + .step {
+  padding-left: var(--space-3);
+}
+.horizontal .step {
+  align-items: center;
+}
+.connector {
+  flex: none;
+  color: var(--text-3);
+  margin-top: 12px;
+}
+.horizontal .connector {
+  margin-top: 0;
+}
+.card {
+  display: grid;
+  gap: 4px;
+  min-width: 200px;
+  max-width: 320px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.vertical .card {
+  flex: 1;
+  max-width: none;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+.index {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+  color: var(--text-3);
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: var(--weight-medium);
+}
+.statusIcon svg {
+  width: 13px;
+  height: 13px;
+}
+.duration {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.label {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+.sublabel {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+}
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.reason {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+.succeeded .card {
+  border-left-color: var(--success-solid);
+}
+.succeeded .status {
+  color: var(--success-fg);
+}
+.failed .card {
+  border-left-color: var(--danger-solid);
+}
+.failed .status {
+  color: var(--danger-fg);
+}
+.rejected .card {
+  border-left-color: var(--warning-solid);
+  border-style: dashed;
+  border-left-style: solid;
+}
+.rejected .status {
+  color: var(--warning-fg);
+}
+.skipped .card {
+  border-left-color: var(--neutral-solid);
+  background: var(--surface-2);
+}
+.skipped .status,
+.skipped .label {
+  color: var(--text-3);
+}
+.pending .card {
+  border-left-color: var(--info-solid);
+  border-style: dashed;
+  border-left-style: solid;
+}
+.pending .status {
+  color: var(--info-fg);
+}

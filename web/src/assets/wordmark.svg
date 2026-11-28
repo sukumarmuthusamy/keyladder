@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 24" width="132" height="24">
+  <title>Keyladder</title>
+  <g transform="translate(0 0) scale(1.5)">
+    <rect width="16" height="16" rx="3.5" fill="#16171b"/>
+    <g fill="#f2f2ee">
+      <rect x="3" y="2" width="2" height="12"/>
+      <rect x="9" y="2" width="2" height="12"/>
+      <rect x="5" y="7" width="4" height="2"/>
+      <rect x="5" y="11" width="4" height="2"/>
+    </g>
+    <rect x="5" y="3" width="8" height="2" fill="#c6f24e"/>
+  </g>
+  <text x="32" y="17.5" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="620" letter-spacing="-0.2" fill="#16171b">keyladder</text>
+</svg>

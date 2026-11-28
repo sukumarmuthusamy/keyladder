@@ -1,0 +1,46 @@
+.page {
+  position: relative;
+  display: grid;
+  place-items: start center;
+  min-height: 100dvh;
+  padding: min(12vh, 96px) var(--space-4) var(--space-8);
+  /* A quiet ladder: faint horizontal rungs across the page. */
+  background:
+    repeating-linear-gradient(180deg, transparent 0 47px, var(--border) 47px 48px) top / 100% 100%
+      no-repeat,
+    var(--bg);
+}
+.corner {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+}
+.card {
+  display: grid;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--border);
+}
+.heading {
+  display: grid;
+  gap: var(--space-1);
+}
+.title {
+  font-size: var(--text-xl);
+}
+.intro {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.intro code {
+  font-size: var(--text-xs);
+}
+.footnote {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}

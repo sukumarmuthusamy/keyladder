@@ -1,0 +1,260 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { ScrollText } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { listTraces } from '@/api/endpoints';
+import { useNameLookups } from '@/api/lookups';
+import { useKeys, useProjects, useProviders } from '@/api/queries';
+import type { TraceSummary } from '@/api/types';
+import { PageHeader } from '@/components/shell/PageHeader';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { DataTable } from '@/components/ui/DataTable';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { FormField } from '@/components/ui/FormField';
+import { Input } from '@/components/ui/Input';
+import { Panel } from '@/components/ui/Panel';
+import { Select } from '@/components/ui/Select';
+import { formatMicroUsd } from '@/lib/domain';
+import { formatDuration, formatShort } from '@/lib/format';
+import styles from '../pages.module.css';
+import { Confidence, TraceStatus } from './traceUi';
+
+interface Filters {
+  status: string;
+  project_id: string;
+  key_id: string;
+  provider: string;
+  route_name: string;
+  since: string;
+}
+
+const EMPTY: Filters = {
+  status: '',
+  project_id: '',
+  key_id: '',
+  provider: '',
+  route_name: '',
+  since: '',
+};
+
+export default function TracesPage() {
+  const [draft, setDraft] = useState<Filters>(EMPTY);
+  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const projects = useProjects();
+  const keys = useKeys({ include_revoked: true });
+  const providers = useProviders();
+  const names = useNameLookups();
+
+  const query = Object.fromEntries(
+    Object.entries({
+      ...filters,
+      since: filters.since ? new Date(filters.since).toISOString() : '',
+    }).filter(([, v]) => v),
+  );
+  const traces = useInfiniteQuery({
+    queryKey: ['traces', 'list', query],
+    queryFn: ({ pageParam, signal }) =>
+      listTraces({ ...query, limit: 50, cursor: pageParam }, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+  const rows = traces.data?.pages.flatMap((p) => p.items);
+
+  return (
+    <>
+      <PageHeader
+        title="Traces"
+        description="Every authenticated /v1 request with its routing decision, attempts and usage."
+      />
+      <div className={styles.stack}>
+        <Panel>
+          <form
+            className={styles.toolbar}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setFilters(draft);
+            }}
+            aria-label="Filter traces"
+          >
+            <FormField label="Status">
+              <Select
+                value={draft.status}
+                onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+                placeholder="Any"
+                options={['success', 'error', 'rejected', 'partial', 'cancelled'].map((s) => ({
+                  value: s,
+                  label: s,
+                }))}
+              />
+            </FormField>
+            <FormField label="Project">
+              <Select
+                value={draft.project_id}
+                onChange={(e) => setDraft({ ...draft, project_id: e.target.value })}
+                placeholder="Any"
+                options={(projects.data?.items ?? []).map((p) => ({ value: p.id, label: p.name }))}
+              />
+            </FormField>
+            <FormField label="Key">
+              <Select
+                value={draft.key_id}
+                onChange={(e) => setDraft({ ...draft, key_id: e.target.value })}
+                placeholder="Any"
+                options={(keys.data?.items ?? []).map((k) => ({ value: k.id, label: k.name }))}
+              />
+            </FormField>
+            <FormField label="Provider">
+              <Select
+                value={draft.provider}
+                onChange={(e) => setDraft({ ...draft, provider: e.target.value })}
+                placeholder="Any"
+                options={(providers.data?.items ?? []).map((p) => ({
+                  value: p.slug,
+                  label: p.display_name,
+                }))}
+              />
+            </FormField>
+            <FormField label="Route">
+              <Input
+                value={draft.route_name}
+                onChange={(e) => setDraft({ ...draft, route_name: e.target.value })}
+                mono
+              />
+            </FormField>
+            <FormField label="Since">
+              <Input
+                type="datetime-local"
+                value={draft.since}
+                onChange={(e) => setDraft({ ...draft, since: e.target.value })}
+              />
+            </FormField>
+            <div className={styles.toolbarEnd}>
+              <Button
+                onClick={() => {
+                  setDraft(EMPTY);
+                  setFilters(EMPTY);
+                }}
+              >
+                Reset
+              </Button>
+              <Button type="submit" variant="primary">
+                Apply
+              </Button>
+            </div>
+          </form>
+        </Panel>
+        <Panel padding="flush">
+          <DataTable<TraceSummary>
+            caption="Requests"
+            hideCaption
+            status={traces.isPending ? 'loading' : traces.isError ? 'error' : 'ready'}
+            error={traces.error}
+            onRetry={() => void traces.refetch()}
+            rows={rows}
+            getRowId={(t) => t.id}
+            empty={
+              <EmptyState
+                compact
+                level={2}
+                icon={<ScrollText />}
+                title="No requests match"
+                description="Send a request with a virtual key, or widen the filters."
+                action={<Link to="/playground">How to send a request</Link>}
+              />
+            }
+            columns={[
+              {
+                id: 'time',
+                header: 'Time',
+                rowHeader: true,
+                cell: (t) => (
+                  <Link to={`/traces/${t.id}`}>
+                    {formatShort(t.created_at)}
+                    <span className="sr-only"> — trace {t.id}</span>
+                  </Link>
+                ),
+              },
+              { id: 'status', header: 'Status', cell: (t) => <TraceStatus status={t.status} /> },
+              {
+                id: 'route',
+                header: 'Requested',
+                cell: (t) => (
+                  <span className={styles.nameCell}>
+                    <code>{t.requested_model ?? '—'}</code>
+                    <span>
+                      {t.route_name
+                        ? `route ${t.route_name}${t.strategy ? ` · ${t.strategy}` : ''}`
+                        : (t.error_code ?? '')}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                id: 'served',
+                header: 'Served by',
+                cell: (t) =>
+                  t.provider_slug ? (
+                    <span className={styles.nameCell}>
+                      <span>
+                        {t.provider_slug}/{names.model(t.model_id)}
+                      </span>
+                      <span>{names.credential(t.credential_id)}</span>
+                    </span>
+                  ) : (
+                    <span className={styles.muted}>—</span>
+                  ),
+              },
+              {
+                id: 'attempts',
+                header: 'Attempts',
+                align: 'end',
+                cell: (t) =>
+                  t.attempts_count > 1 ? (
+                    <Badge tone="warning">{t.attempts_count} · fallback</Badge>
+                  ) : (
+                    t.attempts_count
+                  ),
+              },
+              {
+                id: 'tokens',
+                header: 'Tokens in/out',
+                align: 'end',
+                hideWhenCollapsed: true,
+                cell: (t) =>
+                  t.input_tokens === null ? '—' : `${t.input_tokens} / ${t.output_tokens ?? '—'}`,
+              },
+              {
+                id: 'cost',
+                header: 'Cost',
+                align: 'end',
+                hideWhenCollapsed: true,
+                cell: (t) => (
+                  <span className={styles.row}>
+                    {formatMicroUsd(t.cost_micro)} <Confidence value={t.cost_confidence} />
+                  </span>
+                ),
+              },
+              {
+                id: 'ms',
+                header: 'Total',
+                align: 'end',
+                cell: (t) => (t.total_ms === null ? '—' : formatDuration(t.total_ms)),
+              },
+            ]}
+          />
+          {traces.hasNextPage ? (
+            <div className={styles.pager}>
+              <Button
+                onClick={() => void traces.fetchNextPage()}
+                pending={traces.isFetchingNextPage}
+              >
+                Load older requests
+              </Button>
+            </div>
+          ) : null}
+        </Panel>
+      </div>
+    </>
+  );
+}

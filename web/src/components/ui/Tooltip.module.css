@@ -1,0 +1,14 @@
+.content {
+  z-index: var(--z-tooltip);
+  max-width: 280px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+.arrow {
+  fill: var(--ink);
+}
