@@ -61,7 +61,9 @@ services:
     environment:
       POSTGRES_DB: keyladder
       POSTGRES_USER: keyladder
-      POSTGRES_PASSWORD: ${KEYLADDER_PG_PASSWORD:?set KEYLADDER_PG_PASSWORD in .env (see .env.example)}
+      # Required for this profile. Not enforced with ":?" because compose interpolates every service, even
+      # ones whose profile is off; without a password the postgres image refuses to start and says why.
+      POSTGRES_PASSWORD: ${KEYLADDER_PG_PASSWORD:-}
     volumes:
       - keyladder-pg:/var/lib/postgresql/data
     networks:
