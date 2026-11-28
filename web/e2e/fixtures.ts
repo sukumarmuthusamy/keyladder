@@ -57,6 +57,10 @@ export { expect };
 
 /** axe-core in the real browser (color-contrast included). evaluate() is not subject to the page CSP. */
 export async function expectAccessible(page: Page, label: string) {
+  // Let entry animations (dialog fade/rise) finish: mid-fade text is semi-transparent and fails contrast.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
+  );
   await page.evaluate(AXE_SOURCE);
   const violations = await page.evaluate(async () => {
     const axe = (
