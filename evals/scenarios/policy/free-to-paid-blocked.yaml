@@ -1,0 +1,29 @@
+id: policy.free-to-paid-blocked
+version: 1
+category: policy
+title: A free request never silently falls back to a paid deployment, even with paid usage enabled
+tags: [free-paid]
+gateway:
+  settings: {paid_usage_enabled: true}
+  models:
+    - {provider: gemini, model_id: mock-text, free: true, price: [0, 0]}
+    - {provider: openai, model_id: mock-text, free: false, price: [150000, 600000]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: openai, name: P1, priority: 2, models: [mock-text], billing: paid, paid_allowed: true}
+upstream:
+  G1/mock-text:
+    steps: [mock-429]
+requests:
+  - id: r1
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 429
+      error_code: rate_limited
+      route: [G1/mock-text]
+      upstream_calls: 1
+      trace:
+        rejected: {P1/mock-text: [paid_fallback_not_allowed]}
+expect:
+  ledger: {max_spend_micro: 0}
+  upstream: {no_paid_calls: true, never_called: [P1/mock-text]}

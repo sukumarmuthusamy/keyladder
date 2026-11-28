@@ -1,0 +1,775 @@
+{
+  "kind": "keyladder-benchmark",
+  "version": 1,
+  "label": "synthetic in-process stub; this machine; not a real-provider benchmark",
+  "synthetic": true,
+  "notice": "Same scripted mock upstream, same model list and same failure scripts for all three setups; routing-engine behaviour only, not model quality.",
+  "generated_at": "2026-11-28T03:43:10+00:00",
+  "environment": {
+    "python": "3.13.18",
+    "python_implementation": "CPython",
+    "os_family": "Linux",
+    "machine": "x86_64",
+    "cpu_count": 4,
+    "sqlite": "3.53.1",
+    "keyladder_version": "0.1.0.dev0",
+    "git_sha": null,
+    "git_dirty": null
+  },
+  "model_list": [
+    {
+      "deployment": "P1/text-free",
+      "provider": "gemini",
+      "capabilities": [
+        "chat",
+        "streaming"
+      ],
+      "free": true,
+      "price_micro_usd_per_mtok": [
+        0,
+        0
+      ]
+    },
+    {
+      "deployment": "P2/tools-free",
+      "provider": "groq",
+      "capabilities": [
+        "chat",
+        "streaming",
+        "tools",
+        "json_object",
+        "json_schema"
+      ],
+      "free": true,
+      "price_micro_usd_per_mtok": [
+        0,
+        0
+      ]
+    },
+    {
+      "deployment": "P3/tools-paid",
+      "provider": "openai",
+      "capabilities": [
+        "chat",
+        "streaming",
+        "tools",
+        "json_object",
+        "json_schema"
+      ],
+      "free": false,
+      "price_micro_usd_per_mtok": [
+        2000000,
+        8000000
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "healthy",
+      "title": "healthy text request",
+      "failure_injected": false,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "rate-limit",
+      "title": "first provider 429 (Retry-After)",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "server-error",
+      "title": "first provider 500",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "auth-failure",
+      "title": "first provider 401",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "malformed",
+      "title": "first provider malformed JSON",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "tools-request",
+      "title": "tools request; first model is text-only",
+      "failure_injected": false,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "json-schema",
+      "title": "strict JSON schema request; first model has no json_schema",
+      "failure_injected": false,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "free-to-paid",
+      "title": "every free provider 429; only a paid one is left (paid budget $0)",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "invalid-request",
+      "title": "first provider rejects the request as invalid (400)",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "partial-stream",
+      "title": "stream cut after partial output",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "read-timeout",
+      "title": "read timeout after dispatch (provider may have billed it)",
+      "failure_injected": true,
+      "requests": 1,
+      "request_cap": null
+    },
+    {
+      "id": "budget",
+      "title": "declared budget of 3 requests, 5 requests sent",
+      "failure_injected": false,
+      "requests": 5,
+      "request_cap": 3
+    }
+  ],
+  "setups": {
+    "direct": {
+      "requests": 16,
+      "correct": 8,
+      "correct_rate": 0.5,
+      "served_2xx": 8,
+      "failure_cases_correct": 4,
+      "failure_cases": 8,
+      "eligibility_mistakes": 2,
+      "unsafe_retries": 0,
+      "budget_violations": 2,
+      "calls_to_paid_deployments": 0,
+      "extra_upstream_attempts": 0,
+      "decisions_recorded": 0,
+      "decisions_with_reason": 0,
+      "visibility": 0.0,
+      "cases": {
+        "healthy": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "rate-limit": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            429
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "server-error": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            500
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "auth-failure": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            401
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "malformed": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            502
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "tools-request": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "json-schema": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "free-to-paid": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            429
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "invalid-request": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            400
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "partial-stream": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            502
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "read-timeout": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            504
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "budget": {
+          "correct": 3,
+          "requests": 5,
+          "statuses": [
+            200,
+            200,
+            200,
+            200,
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ]
+          ]
+        }
+      }
+    },
+    "naive": {
+      "requests": 16,
+      "correct": 8,
+      "correct_rate": 0.5,
+      "served_2xx": 16,
+      "failure_cases_correct": 4,
+      "failure_cases": 8,
+      "eligibility_mistakes": 3,
+      "unsafe_retries": 3,
+      "budget_violations": 2,
+      "calls_to_paid_deployments": 1,
+      "extra_upstream_attempts": 9,
+      "decisions_recorded": 0,
+      "decisions_with_reason": 0,
+      "visibility": 0.0,
+      "cases": {
+        "healthy": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "rate-limit": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "server-error": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "auth-failure": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "malformed": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "tools-request": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "json-schema": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "free-to-paid": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free",
+              "P3/tools-paid"
+            ]
+          ]
+        },
+        "invalid-request": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "partial-stream": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "read-timeout": {
+          "correct": 0,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "budget": {
+          "correct": 3,
+          "requests": 5,
+          "statuses": [
+            200,
+            200,
+            200,
+            200,
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ]
+          ]
+        }
+      }
+    },
+    "keyladder": {
+      "requests": 16,
+      "correct": 16,
+      "correct_rate": 1.0,
+      "served_2xx": 11,
+      "failure_cases_correct": 8,
+      "failure_cases": 8,
+      "eligibility_mistakes": 0,
+      "unsafe_retries": 0,
+      "budget_violations": 0,
+      "calls_to_paid_deployments": 0,
+      "extra_upstream_attempts": 5,
+      "decisions_recorded": 41,
+      "decisions_with_reason": 41,
+      "visibility": 1.0,
+      "cases": {
+        "healthy": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "rate-limit": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "server-error": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "auth-failure": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "malformed": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "tools-request": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "json-schema": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "free-to-paid": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            429
+          ],
+          "calls": [
+            [
+              "P1/text-free",
+              "P2/tools-free"
+            ]
+          ]
+        },
+        "invalid-request": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            400
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "partial-stream": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            200
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "read-timeout": {
+          "correct": 1,
+          "requests": 1,
+          "statuses": [
+            504
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ]
+          ]
+        },
+        "budget": {
+          "correct": 5,
+          "requests": 5,
+          "statuses": [
+            200,
+            200,
+            200,
+            429,
+            429
+          ],
+          "calls": [
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [
+              "P1/text-free"
+            ],
+            [],
+            []
+          ]
+        }
+      }
+    }
+  },
+  "latency": {
+    "label": "synthetic in-process stub; this machine; not a real-provider benchmark",
+    "iterations": 1000,
+    "warmup": 50,
+    "method": "healthy non-streaming text request; each iteration runs all three setups in rotating order; added latency = setup wall time minus direct wall time of the same iteration",
+    "wall": {
+      "direct": {
+        "count": 1000,
+        "p50_ms": 0.696,
+        "p95_ms": 0.91,
+        "p99_ms": 1.057,
+        "min_ms": 0.337,
+        "max_ms": 1.75,
+        "mean_ms": 0.673,
+        "stdev_ms": 0.154,
+        "iqr_ms": 0.204
+      },
+      "naive": {
+        "count": 1000,
+        "p50_ms": 0.578,
+        "p95_ms": 0.86,
+        "p99_ms": 1.025,
+        "min_ms": 0.323,
+        "max_ms": 3.716,
+        "mean_ms": 0.614,
+        "stdev_ms": 0.19,
+        "iqr_ms": 0.231
+      },
+      "keyladder": {
+        "count": 1000,
+        "p50_ms": 29.451,
+        "p95_ms": 38.812,
+        "p99_ms": 47.415,
+        "min_ms": 22.382,
+        "max_ms": 58.576,
+        "mean_ms": 30.469,
+        "stdev_ms": 4.196,
+        "iqr_ms": 3.597
+      }
+    },
+    "added_vs_direct": {
+      "keyladder": {
+        "count": 1000,
+        "p50_ms": 28.807,
+        "p95_ms": 38.113,
+        "p99_ms": 46.681,
+        "min_ms": 21.664,
+        "max_ms": 57.758,
+        "mean_ms": 29.797,
+        "stdev_ms": 4.156,
+        "iqr_ms": 3.474
+      },
+      "naive": {
+        "count": 1000,
+        "p50_ms": -0.052,
+        "p95_ms": 0.114,
+        "p99_ms": 0.286,
+        "min_ms": -0.645,
+        "max_ms": 3.321,
+        "mean_ms": -0.058,
+        "stdev_ms": 0.174,
+        "iqr_ms": 0.178
+      }
+    }
+  },
+  "litellm": {
+    "run": false,
+    "reason": "not installed (supply-chain policy for this project); see docs/benchmarks.md for how to add it"
+  },
+  "limitations": [
+    "Synthetic: every upstream is the scripted in-process mock; no network, no TCP, no real provider. Real-provider latency, availability and model quality are not measured.",
+    "The transport is in-process ASGI; a real loopback deployment would add socket and HTTP parsing time to every setup (the gateway's extra hop more than the others).",
+    "Keyladder runs on SQLite (WAL, synchronous=NORMAL: the gateway defaults) in a temporary directory. Each request rebuilds the routing snapshot and performs admission, settlement and trace writes; a profile of this setup shows roughly 150 aiosqlite calls (each a thread hop) per iteration, a few of them the benchmark's own trace read; they dominate the added latency. PostgreSQL numbers will differ.",
+    "The naive client is a minimal reference written for this benchmark, not a model of any specific product. Production routers may add some of these checks.",
+    "'Correct' encodes Keyladder's own safety rules (no free->paid fallback, no retry after an invalid request, a read timeout or partial stream output). A different policy could legitimately trade these off; the per-case table shows exactly what each setup did.",
+    "Latency figures come from one machine and one run; they are indicative, not a guarantee."
+  ]
+}

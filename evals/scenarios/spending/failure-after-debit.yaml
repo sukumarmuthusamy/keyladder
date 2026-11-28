@@ -1,0 +1,42 @@
+id: spending.failure-after-debit
+version: 1
+category: spending
+title: Failures after the reservation (debit) settle or release it; nothing stays reserved or double-counted
+description: >
+  Each attempt is admitted (debited) before dispatch. An upstream 500 was received, so its
+  reservation settles as one request with zero tokens; a connect error never reached the provider, so
+  its reservation is released; the request limit sees exactly those amounts.
+tags: [fixture:failure-after-debit, fallback]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+  limits:
+    - {name: project-requests, scope_type: project, scope: app, metric: requests, window_kind: day, cap: 4}
+upstream:
+  G1/mock-text:
+    steps: [mock-500, {error: connect_error}]
+requests:
+  - id: settled-failure
+    body: {model: auto, messages: [{role: user, content: "a"}]}
+    expect:
+      status: 200
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [upstream_unavailable, success]
+  - id: released-failure
+    body: {model: auto, messages: [{role: user, content: "b"}]}
+    expect:
+      status: 200
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [connect_error, success]
+  - id: last-in-budget
+    body: {model: auto, messages: [{role: user, content: "c"}]}
+    expect: {status: 200, route: [G1/mock-text]}
+  - id: over-budget
+    body: {model: auto, messages: [{role: user, content: "d"}]}
+    expect: {status: 429, error_code: quota_exhausted, upstream_calls: 0}
+expect:
+  ledger: {admitted: 4, states: {settled: 4, released: 1}, max_admitted: 4}

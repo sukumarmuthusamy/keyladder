@@ -1,0 +1,26 @@
+id: capability.unknown-capability-rejected
+version: 1
+category: capability
+title: A model whose tools capability is unknown is not selected for a tools request by default
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-tools, capabilities: {chat: documented, streaming: documented, tools: unknown}}
+    - {provider: groq, model_id: mock-tools, capabilities: {chat: documented, streaming: documented, tools: verified}}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-tools], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-tools], billing: free}
+requests:
+  - id: r1
+    body:
+      model: auto
+      messages: [{role: user, content: "Look up the weather."}]
+      tools:
+        - {type: function, function: {name: get_weather, parameters: {type: object, required: [city], properties: {city: {type: string}}}}}
+    expect:
+      status: 200
+      served_by: Q1/mock-tools
+      response: {tool_calls: 1, tool_args_valid: true}
+      trace:
+        rejected: {G1/mock-tools: ["capability_unknown:tools"]}
+expect:
+  upstream: {never_called: [G1/mock-tools]}

@@ -1,0 +1,42 @@
+id: security.malicious-upstream-payload
+version: 1
+category: security
+title: A hostile upstream error echoing secrets and HTML is scrubbed everywhere and served as JSON
+description: >
+  The first upstream answers 500 with an error message that echoes the credential's own (fake)
+  secret, another key-shaped string and a script tag; the second fails the same way, so the final
+  client error carries per-candidate details. No secret may appear in responses, traces, logs, admin
+  reads or the database files, and nothing is ever served as text/html.
+tags: [fixture:malicious-upstream-payload, leak-probe]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    default:
+      status: 500
+      json:
+        error:
+          message: "internal error for key {{secret:G1}} sk-proj-FAKEleakedkey000000000000000001 <script>alert('xss')</script>"
+          type: server_error
+  Q1/mock-text:
+    default:
+      status: 502
+      raw: "<html><body><script>alert(1)</script>Bad gateway {{secret:Q1}} sk-proj-FAKEleakedkey000000000000000002</body></html>"
+      content_type: text/html
+requests:
+  - id: both-hostile
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 502
+      route: [G1/mock-text, Q1/mock-text]
+      response: {shape: error_openai, content_type: application/json}
+expect:
+  leaks:
+    markers:
+      - sk-proj-FAKEleakedkey000000000000000001
+      - sk-proj-FAKEleakedkey000000000000000002

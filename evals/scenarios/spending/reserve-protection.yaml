@@ -1,0 +1,42 @@
+id: spending.reserve-protection
+version: 1
+category: spending
+title: A protected reserve is only usable by callers whose project and key are both entitled
+tags: [reserve]
+gateway:
+  projects:
+    - {slug: app}
+    - {slug: critical, may_use_reserve: true}
+  keys:
+    - {name: app, project: app}
+    - {name: critical, project: critical, may_use_reserve: true}
+    - {name: half-entitled, project: critical, may_use_reserve: false}
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+  limits:
+    - {name: provider-day, scope_type: provider, scope: gemini, metric: requests, window_kind: day, cap: 4, reserve: 2}
+requests:
+  - {id: n1, key: app, body: {model: auto, messages: [{role: user, content: "1"}]}, expect: {status: 200}}
+  - {id: n2, key: app, body: {model: auto, messages: [{role: user, content: "2"}]}, expect: {status: 200}}
+  - id: n3-denied
+    key: app
+    body: {model: auto, messages: [{role: user, content: "3"}]}
+    expect:
+      status: 429
+      error_code: quota_exhausted
+      upstream_calls: 0
+      trace: {admission_denied: {G1/mock-text: provider-day}}
+  - id: half-entitled-denied
+    key: half-entitled
+    body: {model: auto, messages: [{role: user, content: "3"}]}
+    expect: {status: 429, upstream_calls: 0}
+  - id: r1
+    key: critical
+    body: {model: auto, messages: [{role: user, content: "r1"}]}
+    expect: {status: 200, headers: {x-keyladder-adjustments: uses_protected_reserve}}
+  - {id: r2, key: critical, body: {model: auto, messages: [{role: user, content: "r2"}]}, expect: {status: 200}}
+  - {id: r3-denied, key: critical, body: {model: auto, messages: [{role: user, content: "r3"}]}, expect: {status: 429, upstream_calls: 0}}
+expect:
+  ledger: {admitted: 4, uses_reserve: 2}

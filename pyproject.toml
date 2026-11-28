@@ -86,3 +86,7 @@ python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 mypy_path = "src"
+
+[tool.bandit]
+# B101: asserts in src are type-narrowing only; no security check relies on them.
+skips = ["B101"]

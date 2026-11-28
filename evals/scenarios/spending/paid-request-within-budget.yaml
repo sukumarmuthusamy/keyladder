@@ -1,0 +1,32 @@
+id: spending.paid-ceiling-enforced
+version: 1
+category: spending
+title: Admission uses the worst-case cost ceiling, so an unbounded paid request is refused up front
+description: >
+  Price: $1/Mtok input, $4/Mtok output, model max output 512. With a 1,500 micro-USD daily budget a
+  request bounded to max_tokens 100 (ceiling about 0.4k micro-USD) is admitted and settles at its
+  observed cost, while a request without max_tokens reserves the model maximum (512 x $4/Mtok, about
+  2k micro-USD) and is denied before any upstream call, although its real cost would have been small.
+gateway:
+  settings: {paid_usage_enabled: true}
+  models:
+    - {provider: openai, model_id: mock-text, free: false, price: [1000000, 4000000], max_output_tokens: 512}
+  credentials:
+    - {provider: openai, name: P1, priority: 1, models: [mock-text], billing: paid, paid_allowed: true}
+  limits:
+    - {name: project-cost-day, scope_type: project, scope: app, metric: cost_micro_usd, window_kind: day, cap: 1500}
+requests:
+  - id: bounded
+    body: {model: openai/mock-text, max_tokens: 100, messages: [{role: user, content: "a paid question"}]}
+    expect:
+      status: 200
+      served_by: P1/mock-text
+  - id: unbounded
+    body: {model: openai/mock-text, messages: [{role: user, content: "a paid question"}]}
+    expect:
+      status: 429
+      error_code: quota_exhausted
+      upstream_calls: 0
+      trace: {admission_denied: {P1/mock-text: project-cost-day}}
+expect:
+  ledger: {admitted: 1, states: {settled: 1}, max_spend_micro: 1500, confidence: {observed: 1}}

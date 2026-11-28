@@ -1,0 +1,34 @@
+id: spending.shared-pool-limit
+version: 1
+category: spending
+title: A pool limit is shared by every key in the pool, not multiplied by the number of keys
+tags: [pool]
+gateway:
+  pools:
+    - {name: google-project, provider: gemini}
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], pool: google-project, billing: free}
+    - {provider: gemini, name: G2, priority: 2, models: [mock-text], pool: google-project, billing: free}
+  limits:
+    - {name: pool-day, scope_type: pool, scope: google-project, metric: requests, window_kind: day, cap: 3}
+    - {name: g1-day, scope_type: credential, scope: gemini/G1, metric: requests, window_kind: day, cap: 2}
+requests:
+  - {id: a, body: {model: auto, messages: [{role: user, content: "a"}]}, expect: {status: 200, served_by: G1/mock-text}}
+  - {id: b, body: {model: auto, messages: [{role: user, content: "b"}]}, expect: {status: 200, served_by: G1/mock-text}}
+  - id: c-second-key
+    body: {model: auto, messages: [{role: user, content: "c"}]}
+    expect:
+      status: 200
+      served_by: G2/mock-text
+      trace: {admission_denied: {G1/mock-text: g1-day}}
+  - id: d-pool-exhausted
+    body: {model: auto, messages: [{role: user, content: "d"}]}
+    expect: {status: 429, error_code: quota_exhausted, upstream_calls: 0}
+  - id: e-pool-exhausted
+    body: {model: auto, messages: [{role: user, content: "e"}]}
+    expect: {status: 429, upstream_calls: 0}
+expect:
+  ledger: {admitted: 3}
+  upstream: {calls: {G1/mock-text: 2, G2/mock-text: 1}}

@@ -1,0 +1,17 @@
+id: security.kill-switch
+version: 1
+category: security
+title: The kill switch refuses all data-plane traffic before routing
+gateway:
+  settings: {kill_switch: true}
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+requests:
+  - id: r1
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect: {status: 503, error_code: kill_switch_active, upstream_calls: 0}
+expect:
+  ledger: {admitted: 0}
+  upstream: {total_calls: 0}

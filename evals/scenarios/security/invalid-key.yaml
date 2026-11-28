@@ -1,0 +1,22 @@
+id: security.invalid-key
+version: 1
+category: security
+title: Unknown and missing virtual keys get one generic 401 and never reach an upstream
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+requests:
+  - id: unknown-key
+    auth: invalid
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect: {status: 401, error_code: invalid_api_key, upstream_calls: 0}
+  - id: missing-key
+    auth: missing
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect: {status: 401, error_code: invalid_api_key, upstream_calls: 0}
+expect:
+  ledger: {admitted: 0}
+  upstream: {total_calls: 0}
+  traces: {count: 0}

@@ -1,0 +1,31 @@
+id: reliability.read-timeout-uncertain
+version: 1
+category: spending
+title: A read timeout after dispatch is not retried elsewhere and leaves an uncertain ledger row
+description: >
+  The provider may already have processed (and billed) the request, so the gateway does not fall back
+  (no retry_uncertain on the route) and records the spend as uncertain, never as confirmed zero.
+tags: [read-timeout, uncertain]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps: [{error: read_timeout}]
+requests:
+  - id: r1
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 504
+      error_code: upstream_timeout
+      route: [G1/mock-text]
+      attempt_outcomes: [read_timeout]
+      upstream_calls: 1
+      trace: {status: error}
+expect:
+  ledger: {states: {uncertain: 1}}
+  upstream: {never_called: [Q1/mock-text]}

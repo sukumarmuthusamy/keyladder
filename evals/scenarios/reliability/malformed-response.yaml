@@ -1,0 +1,32 @@
+id: reliability.malformed-response
+version: 1
+category: reliability
+title: Malformed JSON and a premature EOF (non-streaming) are classified and fall back
+tags: [fallback]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps:
+      - mock-malformed
+      - {raw: '{"id":"chatcmpl-x","object":"chat.completion","created":1,"model":"mock-text","choices":[{"index":0,"message":{"role":"assistant","content":"cut sho', status: 200}
+requests:
+  - id: malformed-json
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [malformed_response, success]
+  - id: premature-eof
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [malformed_response, success]

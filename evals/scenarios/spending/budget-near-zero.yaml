@@ -1,0 +1,27 @@
+id: spending.budget-near-zero
+version: 1
+category: spending
+title: A cost budget nearly exhausted refuses a paid request before any upstream call
+tags: [fixture:budget-near-zero]
+gateway:
+  settings: {paid_usage_enabled: true}
+  models:
+    - {provider: openai, model_id: mock-text, free: false, price: [1000000, 4000000]}
+  credentials:
+    - {provider: openai, name: P1, priority: 1, models: [mock-text], billing: paid, paid_allowed: true}
+  limits:
+    # 50 micro-USD per day: far below one request's ceiling (input estimate + 100 output tokens at $4/Mtok)
+    - {name: project-cost-day, scope_type: project, scope: app, metric: cost_micro_usd, window_kind: day, cap: 50}
+requests:
+  - id: r1
+    body: {model: auto, max_tokens: 100, messages: [{role: user, content: "an expensive question"}]}
+    expect:
+      status: 429
+      error_code: quota_exhausted
+      upstream_calls: 0
+      trace:
+        status: rejected
+        admission_denied: {P1/mock-text: project-cost-day}
+expect:
+  ledger: {admitted: 0, max_spend_micro: 0}
+  upstream: {total_calls: 0}

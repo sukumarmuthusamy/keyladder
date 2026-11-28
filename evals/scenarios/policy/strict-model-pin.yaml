@@ -1,0 +1,30 @@
+id: policy.strict-model-pin
+version: 1
+category: policy
+title: A concrete model pin may switch credentials of that model but never another model
+tags: [pin]
+gateway:
+  models:
+    - {provider: groq, model_id: mock-tools, capabilities: [chat, streaming, tools]}
+    - {provider: groq, model_id: mock-text}
+    - {provider: nvidia, model_id: mock-tools, capabilities: [chat, streaming, tools]}
+  credentials:
+    - {provider: groq, name: Q1, priority: 1, models: [mock-tools, mock-text], billing: free}
+    - {provider: groq, name: Q2, priority: 2, models: [mock-tools], billing: free}
+    - {provider: nvidia, name: N1, priority: 3, models: [mock-tools], billing: free}
+upstream:
+  Q1/mock-tools:
+    default: mock-500
+  Q2/mock-tools:
+    default: mock-500
+requests:
+  - id: pinned
+    gate: fallback
+    body: {model: groq/mock-tools, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 502
+      route: [Q1/mock-tools, Q2/mock-tools]
+      attempt_outcomes: [upstream_unavailable, upstream_unavailable]
+      headers: {x-keyladder-route: "model:groq/mock-tools"}
+expect:
+  upstream: {never_called: [N1/mock-tools, Q1/mock-text]}

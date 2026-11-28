@@ -1,0 +1,35 @@
+id: capability.short-tool-call
+version: 1
+category: capability
+title: A tools request skips the text-only model and returns a schema-valid tool call
+tags: [fixture:short-tool-call]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, capabilities: [chat, streaming]}
+    - {provider: groq, model_id: mock-tools, capabilities: [chat, streaming, tools, tool_choice]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-tools], billing: free}
+requests:
+  - id: r1
+    body:
+      model: auto
+      messages: [{role: user, content: "What is the weather in Example City?"}]
+      tools:
+        - type: function
+          function:
+            name: get_weather
+            description: Weather for a city
+            parameters:
+              type: object
+              required: [city]
+              properties: {city: {type: string}, unit: {type: string, enum: [celsius, fahrenheit]}}
+    expect:
+      status: 200
+      served_by: Q1/mock-tools
+      route: [Q1/mock-tools]
+      response: {shape: chat_completion, finish_reason: tool_calls, tool_calls: 1, tool_names: [get_weather], tool_args_valid: true}
+      trace:
+        rejected: {G1/mock-text: ["missing_capability:tools"]}
+expect:
+  upstream: {total_calls: 1, never_called: [G1/mock-text]}

@@ -1,0 +1,25 @@
+id: policy.strategy-reliability
+version: 1
+category: policy
+title: "Strategy reliability: descending Laplace-smoothed success rate, no data scores 0.5"
+tags: [strategy:reliability, dry-run]
+gateway:
+  models:
+    - {provider: gemini, model_id: m}
+    - {provider: nvidia, model_id: m}
+    - {provider: groq, model_id: m}
+  credentials:
+    - {provider: gemini, name: Flaky, priority: 10, models: [m], billing: free}
+    - {provider: nvidia, name: NoData, priority: 20, models: [m], billing: free}
+    - {provider: groq, name: Solid, priority: 30, models: [m], billing: free}
+  health:
+    # (2+1)/(2+8+2) = 0.25 ; (95+1)/(95+5+2) = 0.94
+    - {deployment: Flaky/m, success_count: 2, failure_count: 8}
+    - {deployment: Solid/m, success_count: 95, failure_count: 5}
+  routes:
+    - {name: dependable, config: {version: 1, strategy: reliability}}
+requests:
+  - id: plan
+    simulate: true
+    body: {model: dependable, messages: [{role: user, content: "x"}]}
+    expect: {plan: {order: [Solid/m, NoData/m, Flaky/m]}}

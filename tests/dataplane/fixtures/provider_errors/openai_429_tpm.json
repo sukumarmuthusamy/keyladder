@@ -1,0 +1,10 @@
+{
+ "status": 429,
+ "body": {
+  "error": {
+   "message": "Request too large for gpt-4o in organization org-x on tokens per min (TPM): Limit 30000, Requested 50000.",
+   "type": "tokens",
+   "code": "rate_limit_exceeded"
+  }
+ }
+}

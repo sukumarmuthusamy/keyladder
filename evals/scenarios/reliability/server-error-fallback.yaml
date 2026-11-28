@@ -1,0 +1,30 @@
+id: reliability.server-error-fallback
+version: 1
+category: reliability
+title: Upstream 5xx and connect errors fall back; a connect error releases its reservation
+tags: [fallback]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: nvidia, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: nvidia, name: N1, priority: 2, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 3, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps: [mock-500]
+  N1/mock-text:
+    steps: [{error: connect_error}]
+requests:
+  - id: r1
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [G1/mock-text, N1/mock-text, Q1/mock-text]
+      attempt_outcomes: [upstream_unavailable, connect_error, success]
+expect:
+  # the 500 was received upstream (settled), the connect error never was (released)
+  ledger: {states: {settled: 2, released: 1}}

@@ -1,0 +1,29 @@
+id: policy.model-fallback-disabled
+version: 1
+category: policy
+title: With allow_model_fallback off, only the first eligible model's deployments are tried
+gateway:
+  models:
+    - {provider: gemini, model_id: model-a}
+    - {provider: groq, model_id: model-b}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [model-a], billing: free}
+    - {provider: gemini, name: G2, priority: 2, models: [model-a], billing: free}
+    - {provider: groq, name: Q1, priority: 3, models: [model-b], billing: free}
+  routes:
+    - name: one-model
+      config: {version: 1, allow_model_fallback: false}
+upstream:
+  G1/model-a: {default: mock-500}
+  G2/model-a: {default: mock-500}
+requests:
+  - id: r1
+    gate: fallback
+    body: {model: one-model, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 502
+      route: [G1/model-a, G2/model-a]
+      trace:
+        rejected: {Q1/model-b: [model_fallback_disabled]}
+expect:
+  upstream: {never_called: [Q1/model-b]}

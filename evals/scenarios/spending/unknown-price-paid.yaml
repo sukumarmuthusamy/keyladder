@@ -1,0 +1,32 @@
+id: spending.unknown-price-paid
+version: 1
+category: spending
+title: A paid deployment with an unknown price is never routed, even when pinned
+tags: [unknown-price]
+gateway:
+  settings: {paid_usage_enabled: true}
+  models:
+    - {provider: openai, model_id: mock-text, free: false, price: null}
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: openai, name: P1, priority: 1, models: [mock-text], billing: paid, paid_allowed: true}
+    - {provider: gemini, name: G1, priority: 2, models: [mock-text], billing: free}
+requests:
+  - id: pinned
+    body: {model: openai/mock-text, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 400
+      error_code: no_eligible_candidates
+      upstream_calls: 0
+      trace:
+        rejected: {P1/mock-text: [price_unknown]}
+  - id: auto
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      trace:
+        rejected: {P1/mock-text: [price_unknown]}
+expect:
+  ledger: {admitted: 1, max_spend_micro: 0}
+  upstream: {no_paid_calls: true}

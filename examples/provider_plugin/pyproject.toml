@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "keyladder-example-echo"
+version = "0.1.0"
+description = "Example Keyladder provider plugin: an offline echo adapter."
+requires-python = ">=3.12"
+dependencies = ["keyladder"]
+
+# The entry-point NAME is the adapter_type a provider profile refers to; the VALUE is a factory
+# called as factory(profile, httpx_client) -> ProviderAdapter.
+[project.entry-points."keyladder.providers"]
+example_echo = "keyladder_example_echo:EchoAdapter"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/keyladder_example_echo"]

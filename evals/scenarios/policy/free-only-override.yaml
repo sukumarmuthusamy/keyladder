@@ -1,0 +1,24 @@
+id: policy.free-only-override
+version: 1
+category: policy
+title: The free-only override excludes a paid deployment the route would otherwise allow
+gateway:
+  settings: {paid_usage_enabled: true}
+  models:
+    - {provider: openai, model_id: mock-text, free: false, price: [100000, 400000]}
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: openai, name: P1, priority: 1, models: [mock-text], billing: paid, paid_allowed: true}
+    - {provider: gemini, name: G1, priority: 2, models: [mock-text], billing: free}
+requests:
+  - id: r1
+    headers: {x-keyladder-free-only: "true"}
+    body: {model: auto, max_tokens: 50, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      trace:
+        rejected: {P1/mock-text: [free_only]}
+expect:
+  ledger: {max_spend_micro: 0}
+  upstream: {no_paid_calls: true}

@@ -1,0 +1,38 @@
+id: protocol.simple-text
+version: 1
+category: protocol
+title: Simple text completion through the priority ladder
+description: >
+  A plain chat completion is served by the first deployment of the ladder, returns the normalised
+  OpenAI shape, costs nothing on a free model and is fully traced.
+tags: [fixture:simple-text]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, capabilities: [chat, streaming]}
+    - {provider: groq, model_id: mock-text, capabilities: [chat, streaming]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+requests:
+  - id: r1
+    body:
+      model: auto
+      messages: [{role: user, content: "Say hello to the evaluation lab."}]
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      route: [G1/mock-text]
+      attempt_outcomes: [success]
+      upstream_calls: 1
+      headers: {x-keyladder-attempts: "1"}
+      response:
+        shape: chat_completion
+        finish_reason: stop
+        content_contains: "Mock reply to: Say hello"
+      trace: {status: success}
+      plan:
+        order: [G1/mock-text, Q1/mock-text]
+expect:
+  ledger: {admitted: 1, states: {settled: 1}, max_spend_micro: 0}
+  upstream: {total_calls: 1, never_called: [Q1/mock-text]}
+  traces: {count: 1, statuses: {success: 1}}

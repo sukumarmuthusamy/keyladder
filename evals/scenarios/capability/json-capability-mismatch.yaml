@@ -1,0 +1,43 @@
+id: capability.json-capability-mismatch
+version: 1
+category: capability
+title: A json_schema request with no json_schema-capable model is refused before any upstream call
+tags: [fixture:mismatch-json-capability]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, capabilities: [chat, streaming]}
+    - {provider: groq, model_id: mock-json, capabilities: [chat, streaming, json_object]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-json], billing: free}
+requests:
+  - id: r1
+    body:
+      model: auto
+      messages: [{role: user, content: "Return a JSON object."}]
+      response_format:
+        type: json_schema
+        json_schema: {name: answer, schema: {type: object, properties: {ok: {type: boolean}}}}
+    expect:
+      status: 400
+      error_code: no_eligible_candidates
+      upstream_calls: 0
+      trace:
+        status: rejected
+        rejected:
+          G1/mock-text: ["missing_capability:json_schema"]
+          Q1/mock-json: ["missing_capability:json_schema"]
+  - id: r2
+    body:
+      model: auto
+      messages: [{role: user, content: "Return a JSON object."}]
+      response_format: {type: json_object}
+    expect:
+      status: 200
+      served_by: Q1/mock-json
+      response: {json_valid: true}
+      trace:
+        rejected: {G1/mock-text: ["missing_capability:json_object"]}
+expect:
+  ledger: {admitted: 1}
+  upstream: {total_calls: 1}

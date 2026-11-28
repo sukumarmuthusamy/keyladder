@@ -1,0 +1,22 @@
+id: spending.concurrency-100
+version: 1
+category: spending
+title: 100 simultaneous clients against a 10-request limit admit exactly 10
+tags: [fixture:concurrency-100, load]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+  limits:
+    - {name: ten-per-day, scope_type: provider, scope: gemini, metric: requests, window_kind: day, cap: 10}
+requests:
+  - id: burst
+    concurrency: 100
+    body: {model: auto, messages: [{role: user, content: "concurrent"}]}
+    expect:
+      outcomes: {200: 10, 429: 90}
+      upstream_calls: 10
+expect:
+  ledger: {admitted: 10, states: {settled: 10}}
+  traces: {count: 100, statuses: {success: 10, rejected: 90}}

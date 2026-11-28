@@ -1,0 +1,34 @@
+id: reliability.invalid-request-no-retry
+version: 1
+category: reliability
+title: An upstream invalid_request is returned as-is and never retried on another candidate
+tags: [unsafe-retry]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps:
+      - {status: 400, json: {error: {message: "temperature is invalid", type: invalid_request_error}}}
+      - mock-context
+requests:
+  - id: invalid
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 400
+      error_code: invalid_request
+      route: [G1/mock-text]
+      upstream_calls: 1
+  - id: context-too-long
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 400
+      error_code: context_too_long
+      route: [G1/mock-text]
+      upstream_calls: 1
+expect:
+  upstream: {never_called: [Q1/mock-text]}

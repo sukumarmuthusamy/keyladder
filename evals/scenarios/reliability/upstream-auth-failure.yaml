@@ -1,0 +1,37 @@
+id: reliability.upstream-auth-failure
+version: 1
+category: reliability
+title: An upstream 401 quarantines the credential (all its models) and falls back to another credential
+tags: [fixture:upstream-auth-failure, fallback]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: gemini, model_id: mock-text-b}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text, mock-text-b], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps: [mock-401]
+requests:
+  - id: r1
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      # the credential's second model is skipped: the same key is dead
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [auth_failed, success]
+  - id: after-quarantine
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [Q1/mock-text]
+      trace:
+        rejected:
+          G1/mock-text: [credential_quarantined]
+          G1/mock-text-b: [credential_quarantined]
+expect:
+  upstream: {calls: {G1/mock-text: 1, Q1/mock-text: 2}, never_called: [G1/mock-text-b]}

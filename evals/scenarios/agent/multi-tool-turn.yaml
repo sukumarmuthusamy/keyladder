@@ -1,0 +1,29 @@
+id: agent.multi-tool-turn
+version: 1
+category: agent
+title: A parallel multi-tool turn returns two valid calls and the follow-up carries both ids intact
+tags: [fixture:multi-tool-turn]
+gateway:
+  models:
+    - {provider: groq, model_id: mock-parallel-tools, capabilities: [chat, streaming, tools, tool_choice, parallel_tools]}
+  credentials:
+    - {provider: groq, name: Q1, priority: 1, models: [mock-parallel-tools], billing: free}
+requests:
+  - id: turn-1
+    body:
+      model: auto
+      messages: [{role: user, content: "Weather in two cities and the time."}]
+      tools:
+        - {type: function, function: {name: get_weather, parameters: {type: object, required: [city], properties: {city: {type: string}}}}}
+        - {type: function, function: {name: get_time, parameters: {type: object, required: [zone], properties: {zone: {type: string, enum: [UTC, CET]}}}}}
+    expect:
+      status: 200
+      response: {finish_reason: tool_calls, tool_calls: 2, tool_args_valid: true}
+  - id: turn-2
+    continue_from: turn-1
+    tool_result: "sunny, 21C"
+    body: {model: auto}
+    expect:
+      status: 200
+      tool_ids_preserved: true
+      response: {finish_reason: stop, tool_calls: 0, content_contains: "Tool result received"}

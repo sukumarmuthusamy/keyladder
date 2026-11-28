@@ -1,0 +1,44 @@
+id: reliability.429-then-success
+version: 1
+category: reliability
+title: Provider 429 with Retry-After falls back once, cools the deployment down, then recovers
+tags: [fixture:429-then-success, fallback]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps: [mock-429]
+requests:
+  - id: first
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [rate_limited, success]
+      upstream_calls: 2
+      headers: {x-keyladder-attempts: "2"}
+  - id: during-cooldown
+    body: {model: auto, messages: [{role: user, content: "hello again"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [Q1/mock-text]
+      upstream_calls: 1
+      trace:
+        rejected: {G1/mock-text: [cooldown]}
+  - id: after-cooldown
+    advance_clock_s: 8
+    body: {model: auto, messages: [{role: user, content: "and again"}]}
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      route: [G1/mock-text]
+expect:
+  ledger: {states: {settled: 4}, max_spend_micro: 0}
+  upstream: {calls: {G1/mock-text: 2, Q1/mock-text: 2}}

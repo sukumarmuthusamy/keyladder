@@ -1,0 +1,27 @@
+id: operations.deadline
+version: 1
+category: operations
+title: A route deadline bounds a slow upstream; the late attempt is uncertain, not free
+tags: [deadline, uncertain]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+  routes:
+    - {name: quick, config: {version: 1, deadline_ms: 300}}
+upstream:
+  G1/mock-text:
+    steps: [{behavior: mock-text, delay_ms: 1500}]
+requests:
+  - id: r1
+    body: {model: quick, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 504
+      route: [G1/mock-text]
+      upstream_calls: 1
+expect:
+  ledger: {states: {uncertain: 1}}
+  upstream: {never_called: [Q1/mock-text]}

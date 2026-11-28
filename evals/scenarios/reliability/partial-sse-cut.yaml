@@ -1,0 +1,33 @@
+id: reliability.partial-sse-cut
+version: 1
+category: reliability
+title: A stream cut after output reached the client is never replayed elsewhere and ends with an error event
+tags: [fixture:partial-sse-cut]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps:
+      - sse:
+          - '{"id":"c1","object":"chat.completion.chunk","created":1,"model":"mock-text","choices":[{"index":0,"delta":{"role":"assistant","content":"Partial answer "},"finish_reason":null}]}'
+          - '{"id":"c1","object":"chat.completion.chunk","created":1,"model":"mock-text","choices":[{"index":0,"delta":{"content":"that stops"},"finish_reason":null}]}'
+requests:
+  - id: r1
+    body: {model: auto, stream: true, messages: [{role: user, content: "tell me a story"}]}
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      route: [G1/mock-text]
+      attempt_outcomes: [stream_interrupted]
+      upstream_calls: 1
+      response: {content_contains: "Partial answer"}
+      stream: {done: false, error_event: true, min_content_events: 1}
+      trace: {status: partial}
+expect:
+  ledger: {states: {settled: 1}, confidence: {estimated: 1}}
+  upstream: {never_called: [Q1/mock-text]}

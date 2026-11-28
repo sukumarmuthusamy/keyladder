@@ -1,0 +1,17 @@
+{
+ "status": 403,
+ "body": {
+  "error": {
+   "code": 403,
+   "message": "openai/gpt-4o requires moderation on OpenAI. Your input was flagged for \"harassment\". No credits were charged.",
+   "metadata": {
+    "reasons": [
+     "harassment"
+    ],
+    "flagged_input": "...",
+    "provider_name": "OpenAI",
+    "model_slug": "openai/gpt-4o"
+   }
+  }
+ }
+}

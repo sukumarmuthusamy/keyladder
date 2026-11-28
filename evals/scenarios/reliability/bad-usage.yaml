@@ -1,0 +1,38 @@
+id: reliability.bad-usage
+version: 1
+category: reliability
+title: Missing usage is settled as an estimate; negative usage is rejected as malformed and falls back
+description: >
+  Missing usage must not be recorded as observed. Negative token counts are treated as a malformed
+  upstream response (fallback, non-streaming) rather than being written to the ledger.
+tags: [bad-usage]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps:
+      - status: 200
+        json: {id: chatcmpl-nousage, object: chat.completion, created: 1, model: mock-text, choices: [{index: 0, message: {role: assistant, content: "no usage here"}, finish_reason: stop}]}
+      - status: 200
+        json: {id: chatcmpl-neg, object: chat.completion, created: 1, model: mock-text, choices: [{index: 0, message: {role: assistant, content: "negative usage"}, finish_reason: stop}], usage: {prompt_tokens: -5, completion_tokens: -7, total_tokens: -12}}
+requests:
+  - id: missing-usage
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      response: {content_contains: "no usage here"}
+  - id: negative-usage
+    gate: fallback
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [malformed_response, success]
+expect:
+  ledger: {states: {settled: 3}, confidence: {estimated: 1, observed: 2}}

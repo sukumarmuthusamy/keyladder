@@ -1,0 +1,24 @@
+id: policy.quality-floor
+version: 1
+category: policy
+title: A quality floor excludes lower-tier and unknown-tier models
+gateway:
+  models:
+    - {provider: gemini, model_id: small, quality_tier: 2}
+    - {provider: nvidia, model_id: unknown-tier}
+    - {provider: groq, model_id: large, quality_tier: 4}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [small], billing: free}
+    - {provider: nvidia, name: N1, priority: 2, models: [unknown-tier], billing: free}
+    - {provider: groq, name: Q1, priority: 3, models: [large], billing: free}
+  routes:
+    - name: quality
+      config: {version: 1, filters: {min_quality_tier: 3}}
+requests:
+  - id: r1
+    body: {model: quality, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/large
+      trace:
+        rejected: {G1/small: [quality_below_floor], N1/unknown-tier: [quality_below_floor]}

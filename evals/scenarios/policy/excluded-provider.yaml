@@ -1,0 +1,42 @@
+id: policy.excluded-provider
+version: 1
+category: policy
+title: Route provider deny lists and the provider override header exclude providers with reasons
+tags: [override]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: nvidia, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: nvidia, name: N1, priority: 2, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 3, models: [mock-text], billing: free}
+  routes:
+    - name: no-gemini
+      config: {version: 1, filters: {providers_deny: [gemini]}}
+requests:
+  - id: deny-list
+    body: {model: no-gemini, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: N1/mock-text
+      trace:
+        rejected: {G1/mock-text: [provider_denied]}
+  - id: provider-override
+    headers: {x-keyladder-provider: groq}
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      trace:
+        rejected: {G1/mock-text: [override_provider_pin], N1/mock-text: [override_provider_pin]}
+  - id: override-cannot-widen
+    headers: {x-keyladder-provider: gemini}
+    body: {model: no-gemini, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 400
+      error_code: no_eligible_candidates
+      upstream_calls: 0
+expect:
+  upstream: {calls: {N1/mock-text: 1, Q1/mock-text: 1}, never_called: [G1/mock-text]}

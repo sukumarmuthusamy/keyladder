@@ -1,0 +1,341 @@
+# Keyladder bundled model seed.
+#
+# HONESTY NOTE (2026-11-26): provider documentation was not reachable when this file was written.
+# * Capability states are at most `documented` (meaning: documented by the provider as far as we know on
+#   the checked date). `verified` is NEVER set here; it is only recorded by capability probes.
+# * Missing capabilities default to `unknown`. Unknown is better than wrong.
+# * Model ids, context windows and lifecycles can be stale: confirm with the provider's live model list
+#   (Keyladder's credential check / model discovery does this) before relying on them.
+# * pricing is null unless we are confident; reported-but-unconfirmed prices are kept in `notes`.
+#   Paid routing requires known pricing, so null pricing fails closed (paid traffic denied) until the
+#   owner enters a price.
+# * free_tier: true = provider documents a no-cost tier for this model; false = paid only;
+#   null = unknown/credits-only (treated as paid by routing).
+# * `source`: search_summary = second-hand summary of an official page (2026-11-26);
+#   prior_knowledge = stable facts known before 2026, not re-checked; synthetic = Keyladder mock.
+catalog_version: "2026.11.26.1"
+checked_date: "2026-11-26"
+models:
+  # ---------------------------------------------------------------- OpenAI
+  - provider: openai
+    model_id: gpt-4o-mini
+    display_name: GPT-4o mini
+    context_window: 128000
+    max_output_tokens: 16384
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: documented, json_object: documented, json_schema: documented, vision: documented, reasoning: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "List price before 2026 was $0.15/$0.60 per MTok; not re-checked. Lifecycle may have changed."
+  - provider: openai
+    model_id: gpt-4.1-mini
+    display_name: GPT-4.1 mini
+    context_window: 1047576
+    max_output_tokens: 32768
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: documented, json_object: documented, json_schema: documented, vision: documented, reasoning: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "List price before 2026 was $0.40/$1.60 per MTok; not re-checked."
+  - provider: openai
+    model_id: text-embedding-3-small
+    display_name: text-embedding-3-small
+    context_window: 8191
+    max_output_tokens: null
+    capabilities: {chat: unsupported, streaming: unsupported, tools: unsupported, embeddings: documented}
+    pricing: null
+    free_tier: false
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: ""
+
+  # ---------------------------------------------------------------- Anthropic (native adapter)
+  - provider: anthropic
+    model_id: claude-haiku-5-5
+    display_name: Claude Haiku 5.5
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: documented, json_object: unsupported, json_schema: unsupported, vision: unknown, reasoning: unsupported, embeddings: unsupported, assistant_prefill: documented}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: search_summary
+    notes: >-
+      json_object/json_schema/reasoning are marked unsupported because the Keyladder Anthropic adapter
+      does not translate them (not a statement about the model). Reported price $0.10/$0.50 per MTok for
+      prompts <=100k tokens (search summary + third party, conflicting); not confirmed.
+  - provider: anthropic
+    model_id: claude-sonnet-5-5
+    display_name: Claude Sonnet 5.5
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: documented, json_object: unsupported, json_schema: unsupported, vision: unknown, reasoning: unsupported, embeddings: unsupported, assistant_prefill: documented}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: search_summary
+    notes: "Reported price $2/$10 per MTok (search summary + third party); not confirmed. Adapter limitations as for Haiku."
+  - provider: anthropic
+    model_id: claude-opus-5-5
+    display_name: Claude Opus 5.5
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: documented, json_object: unsupported, json_schema: unsupported, vision: unknown, reasoning: unsupported, embeddings: unsupported, assistant_prefill: documented}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: search_summary
+    notes: "Reported price $4/$20 per MTok, sources conflict ($8/$40 fast mode); not confirmed."
+
+  # ---------------------------------------------------------------- Gemini (OpenAI-compatible endpoint)
+  - provider: gemini
+    model_id: gemini-2.5-flash
+    display_name: Gemini 2.5 Flash
+    context_window: 1048576
+    max_output_tokens: 65536
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: documented, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "Free-tier limits are per Google Cloud project and per model. May have been superseded by newer Gemini models; confirm with GET /models."
+  - provider: gemini
+    model_id: gemini-2.5-flash-lite
+    display_name: Gemini 2.5 Flash-Lite
+    context_window: 1048576
+    max_output_tokens: 65536
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: documented, vision: documented, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: ""
+  - provider: gemini
+    model_id: gemini-2.5-pro
+    display_name: Gemini 2.5 Pro
+    context_window: 1048576
+    max_output_tokens: 65536
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: documented, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "Free-tier availability for Pro has changed over time; unknown."
+
+  # ---------------------------------------------------------------- Groq
+  - provider: groq
+    model_id: llama-3.3-70b-versatile
+    display_name: Llama 3.3 70B Versatile (Groq)
+    context_window: 131072
+    max_output_tokens: 32768
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unsupported, reasoning: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: ""
+  - provider: groq
+    model_id: llama-3.1-8b-instant
+    display_name: Llama 3.1 8B Instant (Groq)
+    context_window: 131072
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unsupported, reasoning: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: ""
+
+  # ---------------------------------------------------------------- Cerebras (from research seed)
+  - provider: cerebras
+    model_id: gpt-oss-120b
+    display_name: gpt-oss-120b (Cerebras)
+    context_window: 65000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: unknown, tools: unknown, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: search_summary
+    notes: "Context limit quoted is the free-tier/credit limit from the model overview page."
+  - provider: cerebras
+    model_id: qwen-3.8-27b
+    display_name: Qwen 3.8 27B (Cerebras)
+    context_window: 64000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: unknown, tools: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: search_summary
+    notes: ""
+
+  # ---------------------------------------------------------------- Mistral
+  - provider: mistral
+    model_id: mistral-small-latest
+    display_name: Mistral Small (latest)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: prior_knowledge
+    notes: "Free 'Experiment' tier data may be used for training. '-latest' aliases move over time."
+  - provider: mistral
+    model_id: mistral-large-latest
+    display_name: Mistral Large (latest)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: prior_knowledge
+    notes: ""
+
+  # ---------------------------------------------------------------- OpenRouter
+  - provider: openrouter
+    model_id: meta-llama/llama-3.3-70b-instruct:free
+    display_name: Llama 3.3 70B Instruct (free, OpenRouter)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "':free' variants come and go; confirm with GET /models (supported_parameters shows tool support)."
+  - provider: openrouter
+    model_id: openai/gpt-4o-mini
+    display_name: GPT-4o mini (via OpenRouter)
+    context_window: 128000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: ""
+
+  # ---------------------------------------------------------------- NVIDIA
+  - provider: nvidia
+    model_id: meta/llama-3.3-70b-instruct
+    display_name: Llama 3.3 70B Instruct (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "Free hosted endpoint for prototyping (third-party reports ~40 RPM)."
+
+  # ---------------------------------------------------------------- DeepSeek (from research seed)
+  - provider: deepseek
+    model_id: deepseek-v4-flash
+    display_name: DeepSeek V4 Flash
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: unknown, tools: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: search_summary
+    notes: "Peak/off-peak pricing reported (third party); not confirmed."
+  - provider: deepseek
+    model_id: deepseek-v4-pro
+    display_name: DeepSeek V4 Pro
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: unknown, tools: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: search_summary
+    notes: ""
+
+  # ---------------------------------------------------------------- Together
+  - provider: together
+    model_id: meta-llama/Llama-3.3-70B-Instruct-Turbo
+    display_name: Llama 3.3 70B Instruct Turbo (Together)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: ""
+
+  # ---------------------------------------------------------------- Cohere (compatibility API)
+  - provider: cohere
+    model_id: command-a-03-2025
+    display_name: Command A (03-2025)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, json_object: unknown, json_schema: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "Trial keys only (1,000 calls/month); not for production use."
+
+  # ---------------------------------------------------------------- Hugging Face router
+  - provider: huggingface
+    model_id: openai/gpt-oss-120b
+    display_name: gpt-oss-120b (HF router, auto provider)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: unknown
+    source: search_summary
+    notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits."
+
+  # ---------------------------------------------------------------- SambaNova
+  - provider: sambanova
+    model_id: Meta-Llama-3.3-70B-Instruct
+    display_name: Llama 3.3 70B Instruct (SambaNova)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: ""
+
+  # ---------------------------------------------------------------- Cloudflare Workers AI
+  - provider: cloudflare
+    model_id: "@cf/meta/llama-3.1-8b-instruct"
+    display_name: Llama 3.1 8B Instruct (Workers AI)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: prior_knowledge
+    notes: "Counts against the 10,000 neurons/day free allocation."
+
+  # ---------------------------------------------------------------- Mock upstream (synthetic)
+  - {provider: mock, model_id: mock-text, display_name: "Mock: text", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, tools: unsupported, tool_choice: unsupported, parallel_tools: unsupported, json_object: unsupported, json_schema: unsupported, vision: documented, reasoning: unsupported, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: "Echo-style text replies."}
+  - {provider: mock, model_id: mock-tools, display_name: "Mock: one tool call", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: documented, json_object: unsupported, json_schema: unsupported, vision: unsupported, reasoning: unsupported, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: "Calls the first (or forced) tool with schema-derived arguments."}
+  - {provider: mock, model_id: mock-parallel-tools, display_name: "Mock: parallel tool calls", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: documented, json_object: unsupported, json_schema: unsupported, vision: unsupported, reasoning: unsupported, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-json, display_name: "Mock: JSON output", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, tools: unsupported, json_object: documented, json_schema: documented, vision: unsupported, reasoning: unsupported, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-bad-json, display_name: "Mock: invalid JSON output", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, json_object: documented, json_schema: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: "Claims JSON support but returns invalid JSON (eval scenario)."}
+  - {provider: mock, model_id: mock-429, display_name: "Mock: rate limited", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-quota, display_name: "Mock: quota exhausted", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-500, display_name: "Mock: server error", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-slow, display_name: "Mock: slow", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-timeout, display_name: "Mock: never answers in time", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-malformed, display_name: "Mock: malformed response", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-stream-cut, display_name: "Mock: stream cut", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-fragmented, display_name: "Mock: fragmented SSE", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-401, display_name: "Mock: auth failure", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-context, display_name: "Mock: context too long", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}
+  - {provider: mock, model_id: mock-embed, display_name: "Mock: embeddings", context_window: 8192, max_output_tokens: null, capabilities: {chat: unsupported, streaming: unsupported, embeddings: documented}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: ""}

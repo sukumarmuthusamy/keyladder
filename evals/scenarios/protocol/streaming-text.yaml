@@ -1,0 +1,25 @@
+id: protocol.streaming-text
+version: 1
+category: protocol
+title: Streamed text completion ends with [DONE] and carries every content chunk
+tags: [streaming]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, capabilities: [chat, streaming]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+requests:
+  - id: r1
+    body:
+      model: auto
+      stream: true
+      stream_options: {include_usage: true}
+      messages: [{role: user, content: "Stream a short greeting please."}]
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      response: {shape: chat_completion, finish_reason: stop, content_contains: "Mock reply to: Stream a short"}
+      stream: {done: true, error_event: false, min_content_events: 2}
+      trace: {status: success}
+expect:
+  ledger: {states: {settled: 1}, confidence: {observed: 1}}

@@ -1,0 +1,26 @@
+id: spending.concurrency-200-pool
+version: 1
+category: spending
+title: 200 simultaneous clients across a two-key pool with a shared cap of 25 (load, nightly)
+tags: [load]
+slow: true
+gateway:
+  pools:
+    - {name: shared, provider: gemini}
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], pool: shared, billing: free}
+    - {provider: gemini, name: G2, priority: 2, models: [mock-text], pool: shared, billing: free}
+  limits:
+    - {name: pool-day, scope_type: pool, scope: shared, metric: requests, window_kind: day, cap: 25}
+    - {name: g1-day, scope_type: credential, scope: gemini/G1, metric: requests, window_kind: day, cap: 15}
+requests:
+  - id: burst
+    concurrency: 200
+    body: {model: auto, messages: [{role: user, content: "concurrent"}]}
+    expect:
+      outcomes: {200: 25, 429: 175}
+      upstream_calls: 25
+expect:
+  ledger: {admitted: 25}

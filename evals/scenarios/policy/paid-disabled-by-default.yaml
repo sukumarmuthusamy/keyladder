@@ -1,0 +1,28 @@
+id: policy.paid-disabled-by-default
+version: 1
+category: policy
+title: A paid deployment ranked first is never used while paid usage is off (the default)
+gateway:
+  models:
+    - {provider: openai, model_id: mock-text, free: false, price: [150000, 600000]}
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: openai, name: P1, priority: 0, models: [mock-text], billing: paid, paid_allowed: true}
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+requests:
+  - id: r1
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      trace:
+        rejected: {P1/mock-text: [paid_disabled]}
+  - id: pin-paid
+    body: {model: openai/mock-text, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 400
+      error_code: no_eligible_candidates
+      upstream_calls: 0
+expect:
+  ledger: {max_spend_micro: 0}
+  upstream: {no_paid_calls: true}

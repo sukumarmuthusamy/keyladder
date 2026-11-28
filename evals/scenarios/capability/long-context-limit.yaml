@@ -1,0 +1,41 @@
+id: capability.long-context-limit
+version: 1
+category: capability
+title: A prompt larger than a model's context window skips that model; larger than all is refused
+tags: [fixture:long-context-limit]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, context_window: 512, max_output_tokens: 256}
+    - {provider: groq, model_id: mock-text, context_window: 32768, max_output_tokens: 1024}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+requests:
+  - id: fits-large
+    body:
+      model: auto
+      max_tokens: 200
+      messages:
+        - role: user
+          content: "Summarise this. lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua"
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [Q1/mock-text]
+      trace:
+        rejected: {G1/mock-text: [context_window_exceeded]}
+  - id: output-too-large
+    body:
+      model: auto
+      max_tokens: 2048
+      messages: [{role: user, content: "Write a very long answer."}]
+    expect:
+      status: 400
+      error_code: no_eligible_candidates
+      upstream_calls: 0
+      trace:
+        rejected:
+          G1/mock-text: [max_output_exceeded]
+          Q1/mock-text: [max_output_exceeded]
+expect:
+  upstream: {total_calls: 1, never_called: [G1/mock-text]}

@@ -1,0 +1,39 @@
+id: protocol.strict-json-schema
+version: 1
+category: protocol
+title: Strict JSON schema request reaches only a json_schema-capable model and returns schema-valid JSON
+tags: [fixture:strict-json-schema]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, capabilities: [chat, streaming]}
+    - {provider: groq, model_id: mock-json, capabilities: [chat, streaming, json_object, json_schema]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-json], billing: free}
+requests:
+  - id: r1
+    body:
+      model: auto
+      messages: [{role: user, content: "Extract the city and temperature."}]
+      response_format:
+        type: json_schema
+        json_schema:
+          name: weather
+          strict: true
+          schema:
+            type: object
+            additionalProperties: false
+            required: [city, celsius, sunny]
+            properties:
+              city: {type: string}
+              celsius: {type: integer, minimum: -80, maximum: 60}
+              sunny: {type: boolean}
+    expect:
+      status: 200
+      served_by: Q1/mock-json
+      route: [Q1/mock-json]
+      response: {shape: chat_completion, finish_reason: stop, json_valid: true}
+      trace:
+        rejected: {G1/mock-text: ["missing_capability:json_schema"]}
+expect:
+  upstream: {total_calls: 1, never_called: [G1/mock-text]}

@@ -1,0 +1,25 @@
+id: policy.strategy-priority
+version: 1
+category: policy
+title: "Strategy priority: credential priority order on a fixed snapshot (dry run)"
+tags: [strategy:priority, dry-run]
+gateway:
+  models:
+    - {provider: gemini, model_id: m}
+    - {provider: nvidia, model_id: m}
+    - {provider: groq, model_id: m}
+  credentials:
+    - {provider: groq, name: C, priority: 30, models: [m], billing: free}
+    - {provider: gemini, name: A, priority: 10, models: [m], billing: free}
+    - {provider: nvidia, name: B, priority: 20, models: [m], billing: free}
+  routes:
+    - {name: ladder, config: {version: 1, strategy: priority}}
+requests:
+  - id: plan
+    simulate: true
+    body: {model: ladder, messages: [{role: user, content: "plan only"}]}
+    expect:
+      plan: {order: [A/m, B/m, C/m], would_try: [A/m, B/m, C/m]}
+expect:
+  ledger: {admitted: 0}
+  upstream: {total_calls: 0}

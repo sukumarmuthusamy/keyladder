@@ -1,0 +1,324 @@
+# Keyladder bundled provider profiles.
+#
+# HONESTY NOTE: official provider documentation hosts were NOT reachable when this catalog was written
+# (2026-11-26). Every profile is `documented_unverified`: facts come from second-hand search summaries of
+# official docs, third-party sources, or stable API behaviour known before that date. Nothing here has
+# been checked against a live endpoint. Quirks are data: correct them here (or via owner overrides)
+# without code changes. Fields:
+#   drop_params:   request fields the provider rejects and that are safe to omit (dropped + recorded)
+#   reject_params: request fields the provider rejects whose omission changes semantics (request refused
+#                  for this provider before dispatch)
+#   passthrough_params: allowlisted extension fields forwarded verbatim (others are dropped + recorded)
+catalog_version: "2026.11.26.1"
+checked_date: "2026-11-26"
+providers:
+  - slug: openai
+    display_name: OpenAI
+    adapter_type: openai_compat
+    base_url: https://api.openai.com/v1
+    auth: {kind: bearer}
+    quirks:
+      # Reasoning models reject max_tokens; max_completion_tokens is accepted by all chat models.
+      rename_params: {max_tokens: max_completion_tokens}
+      supports_stream_usage: true
+      supports_embeddings: true
+      passthrough_params: [logit_bias]
+    free_tier_notes: "No free API tier (as documented, unverified on 2026-11-26)."
+    docs_url: https://platform.openai.com/docs/api-reference/chat
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Reference implementation of the protocol. Source: prior knowledge of the stable API; docs host not reachable."
+
+  - slug: anthropic
+    display_name: Anthropic
+    adapter_type: anthropic
+    base_url: https://api.anthropic.com/v1
+    auth: {kind: header, header_name: x-api-key, prefix: ""}
+    quirks:
+      drop_params: [seed, metadata]
+      reject_params: [presence_penalty, frequency_penalty, logprobs, top_logprobs]
+      passthrough_params: [top_k]
+      supports_stream_usage: true
+      supports_embeddings: false
+      default_max_tokens: 4096
+    free_tier_notes: "No free API tier (as documented, unverified on 2026-11-26)."
+    docs_url: https://docs.anthropic.com/en/api/messages
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Native Messages API, anthropic-version 2023-06-01. Docs host not reachable; based on stable API knowledge."
+
+  - slug: gemini
+    display_name: Google Gemini (OpenAI-compatible endpoint)
+    adapter_type: openai_compat
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      supports_embeddings: true
+      passthrough_params: []
+      quota_reset_tz: America/Los_Angeles
+    free_tier_notes: >-
+      Free tier with per-project (not per-key) RPM/TPM/RPD limits; RPD resets at midnight Pacific;
+      free-tier content may be used to improve Google products (as documented, unverified on 2026-11-26).
+      Keys from the same Google Cloud project share one quota: put them in one quota pool.
+    docs_url: https://ai.google.dev/gemini-api/docs/openai
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: >-
+        Base URL and Bearer auth from a search summary of the official page. reasoning_effort maps to
+        thinking and must not be combined with thinking_level/budget. 429 bodies mention quota/billing even
+        for per-minute limits; the classifier uses retry hints first.
+
+  - slug: openrouter
+    display_name: OpenRouter
+    adapter_type: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      # Attribution headers are only sent when the owner opts in.
+      optional_headers: {X-Title: Keyladder}
+      # /models is public on OpenRouter, so it cannot prove a key works; /key returns key metadata.
+      credential_check_path: /key
+      passthrough_params: [logit_bias, top_k]
+      # Moderation refusals arrive as HTTP 403 and "no endpoint supports X" as 404 (documented shapes,
+      # unverified): neither may quarantine the key or disable the model.
+      error_rules:
+        - {status: 403, contains: "flagged", error_class: content_filtered}
+        - {status: 404, contains: "no endpoints found", error_class: invalid_request}
+    free_tier_notes: >-
+      Some models are free with a ':free' suffix and low daily limits; most models are paid per token
+      (as documented, unverified on 2026-11-26).
+    docs_url: https://openrouter.ai/docs/api-reference/overview
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Usage arrives in the final stream chunk; /models returns pricing and supported_parameters (search summary). /key path from prior knowledge."
+
+  - slug: nvidia
+    display_name: NVIDIA NIM (hosted API catalog)
+    adapter_type: openai_compat
+    base_url: https://integrate.api.nvidia.com/v1
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      passthrough_params: []
+    free_tier_notes: >-
+      Free hosted endpoints intended for prototyping, community-reported ~40 RPM (third-party source,
+      unverified on 2026-11-26).
+    docs_url: https://docs.api.nvidia.com/nim/reference/llm-apis
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Official docs not reached; base URL from prior knowledge. Stream usage support unknown (estimated if absent)."
+
+  - slug: groq
+    display_name: Groq
+    adapter_type: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    auth: {kind: bearer}
+    quirks:
+      drop_params: ["messages[].name"]
+      reject_params: [logprobs, top_logprobs]
+      passthrough_params: []
+      supports_stream_usage: true
+    free_tier_notes: "Free tier with per-model RPM/RPD/TPM limits (as documented, unverified on 2026-11-26)."
+    docs_url: https://console.groq.com/docs/openai
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "400 on logprobs, logit_bias, top_logprobs, messages[].name; n must be 1 (search summary of official page). x-ratelimit-* headers."
+
+  - slug: cerebras
+    display_name: Cerebras Inference
+    adapter_type: openai_compat
+    base_url: https://api.cerebras.ai/v1
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      passthrough_params: []
+    free_tier_notes: >-
+      No auto-renewing free tier: a one-time $5 credit valid 30 days after adding a payment method
+      (as documented, unverified on 2026-11-26).
+    docs_url: https://inference-docs.cerebras.ai/openai
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: >-
+        Third-party sources claim 400 on frequency_penalty, presence_penalty, logit_bias,
+        parallel_tool_calls; NOT encoded until verified. reasoning_format/clear_thinking need extra_body.
+
+  - slug: mistral
+    display_name: Mistral AI
+    adapter_type: openai_compat
+    base_url: https://api.mistral.ai/v1
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      supports_embeddings: true
+      passthrough_params: []
+    free_tier_notes: >-
+      Free "Experiment" tier: 1 request/s, 500k tokens/min, 1B tokens/month; API data on this tier MAY
+      BE USED FOR TRAINING (as documented, unverified on 2026-11-26).
+    docs_url: https://docs.mistral.ai/api/
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Tier limits from search summary of help.mistral.ai; endpoint behaviour from prior knowledge."
+
+  - slug: deepseek
+    display_name: DeepSeek
+    adapter_type: openai_compat
+    base_url: https://api.deepseek.com
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      passthrough_params: []
+    free_tier_notes: "No free tier (unverified on 2026-11-26). Dynamic rate limits: 429 when too fast, 503 when overloaded."
+    docs_url: https://api-docs.deepseek.com/
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "OpenAI-format base https://api.deepseek.com (search summary). Anthropic-format endpoint also exists at /anthropic."
+
+  - slug: together
+    display_name: Together AI
+    adapter_type: openai_compat
+    base_url: https://api.together.xyz/v1
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      supports_embeddings: true
+      passthrough_params: [top_k]
+    free_tier_notes: "Unknown (unverified on 2026-11-26)."
+    docs_url: https://docs.together.ai/docs/openai-api-compatibility
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Base URL from prior knowledge only."
+
+  - slug: cohere
+    display_name: Cohere (Compatibility API)
+    adapter_type: openai_compat
+    base_url: https://api.cohere.ai/compatibility/v1
+    auth: {kind: bearer}
+    quirks:
+      drop_params: [metadata]
+      reject_params: [top_logprobs]
+      passthrough_params: []
+      supports_stream_usage: true
+      supports_embeddings: true
+    free_tier_notes: >-
+      Trial keys: 1,000 API calls/month and 20 chat requests/min, not for production use (as documented,
+      unverified on 2026-11-26; whether the cap applies to compatibility-API calls is unknown).
+    docs_url: https://docs.cohere.com/docs/compatibility-api
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Unsupported: store, metadata, logit_bias, top_logprobs, n and more (search summary, list truncated)."
+
+  - slug: huggingface
+    display_name: Hugging Face Inference Providers (router)
+    adapter_type: openai_compat
+    base_url: https://router.huggingface.co/v1
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      passthrough_params: []
+    free_tier_notes: >-
+      Monthly inference credits ($0.10 free users, $2 PRO), some providers excluded (as documented,
+      unverified on 2026-11-26). Credits are not a free tier: models are marked free_tier null.
+    docs_url: https://huggingface.co/docs/inference-providers/index
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "A ':provider' model suffix selects the serving provider (search summary)."
+
+  - slug: sambanova
+    display_name: SambaNova Cloud
+    adapter_type: openai_compat
+    base_url: https://api.sambanova.ai/v1
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      passthrough_params: []
+    free_tier_notes: "Unknown (unverified on 2026-11-26)."
+    docs_url: https://docs.sambanova.ai/
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Base URL from prior knowledge only."
+
+  - slug: cloudflare
+    display_name: Cloudflare Workers AI
+    adapter_type: openai_compat
+    base_url: https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1
+    base_url_variables: [account_id]
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      supports_embeddings: true
+      passthrough_params: []
+    free_tier_notes: "10,000 neurons/day free (as documented, unverified on 2026-11-26); reset time unknown (00:00 UTC assumed)."
+    docs_url: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Workers AI OpenAI-compatible endpoint (not the AI Gateway /compat endpoint). account_id comes from provider/credential config."
+
+  - slug: ollama
+    display_name: Ollama (local)
+    adapter_type: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    is_local: true
+    base_url_overridable: true
+    auth: {kind: none}
+    quirks:
+      supports_stream_usage: true
+      supports_embeddings: true
+      passthrough_params: [top_k]
+    free_tier_notes: "Local inference: no provider cost (your hardware)."
+    docs_url: https://github.com/ollama/ollama/blob/main/docs/openai.md
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Models are discovered from the local server via GET /v1/models; none are seeded."
+
+  - slug: custom_openai
+    display_name: Custom OpenAI-compatible endpoint
+    adapter_type: openai_compat
+    base_url: ""
+    base_url_overridable: true
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: false
+      passthrough_params: []
+    free_tier_notes: "Owner-defined."
+    docs_url: ""
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: >-
+        The owner supplies a trusted base URL (validated by catalog.egress; private addresses only if the
+        endpoint is marked local). Stream usage is assumed unsupported (estimated) until configured.
+
+  - slug: mock
+    display_name: Keyladder mock upstream
+    adapter_type: mock
+    base_url: http://127.0.0.1:8790/v1
+    is_local: true
+    base_url_overridable: true
+    auth: {kind: bearer}
+    quirks:
+      supports_stream_usage: true
+      supports_embeddings: true
+      passthrough_params: [logit_bias, top_k]
+    free_tier_notes: "Fake provider for tests and demos (`keyladder mock-upstream`). Never contacts the internet."
+    docs_url: ""
+    verification:
+      status: documented_unverified
+      checked: "2026-11-26"
+      notes: "Behaviour scripted by model name; see keyladder.mock_upstream."

@@ -1,0 +1,134 @@
+"""Static checks for the container packaging (no Docker daemon needed).
+
+These pin the security-relevant invariants of Dockerfile, compose.yaml and .dockerignore so a later edit
+cannot silently publish the port on all interfaces, bake in secrets or run as root."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCKERFILE = (ROOT / "Dockerfile").read_text()
+COMPOSE: dict[str, Any] = yaml.safe_load((ROOT / "compose.yaml").read_text())
+DOCKERIGNORE = (ROOT / ".dockerignore").read_text().split()
+
+
+def _runtime_stage() -> str:
+    return DOCKERFILE.split("AS runtime", 1)[1]
+
+
+class TestDockerfile:
+    def test_multi_stage_with_pinned_tags(self) -> None:
+        for arg in ("NODE_IMAGE", "PYTHON_IMAGE", "UV_IMAGE"):
+            match = re.search(rf"^ARG {arg}=(\S+)$", DOCKERFILE, re.M)
+            assert match, arg
+            image = match.group(1)
+            assert ":" in image and not image.endswith((":latest", ":lts")), image
+        assert "release CI pins them by digest" in DOCKERFILE
+        assert DOCKERFILE.count("FROM ") >= 4
+
+    def test_locked_install_without_dev_dependencies(self) -> None:
+        assert "uv sync --locked --no-dev --extra postgres --no-install-project" in DOCKERFILE
+        assert "uv sync --locked --no-dev --extra postgres --no-editable" in DOCKERFILE
+
+    def test_runtime_is_non_root_with_private_data_volume(self) -> None:
+        runtime = _runtime_stage()
+        assert re.search(r"^USER keyladder", runtime, re.M)
+        assert "chmod 0700 /data" in runtime and 'VOLUME ["/data"]' in runtime
+        assert "KEYLADDER_DATA_DIR=/data" in runtime
+
+    def test_no_secrets_baked_in(self) -> None:
+        env_lines = " ".join(re.findall(r"^\s*(?:ENV|ARG)\s.*(?:\\\n.*)*", DOCKERFILE, re.M))
+        for forbidden in ("MASTER_KEY=", "PASSWORD", "SECRET", "KEYLADDER_CREDENTIAL__", "TOKEN"):
+            assert forbidden not in env_lines.upper(), forbidden
+        assert "COPY .env" not in DOCKERFILE and "data/" not in re.findall(r"^COPY.*$", DOCKERFILE, re.M)
+
+    def test_healthcheck_and_command(self) -> None:
+        assert "HEALTHCHECK" in DOCKERFILE and "urllib.request.urlopen" in DOCKERFILE
+        assert "/health/live" in DOCKERFILE
+        assert 'ENTRYPOINT ["keyladder"]' in DOCKERFILE
+        assert 'CMD ["serve", "--host", "0.0.0.0"]' in DOCKERFILE
+        assert "EXPOSE 8787" in DOCKERFILE
+        # Container-local trust is a deployment decision, never an image default.
+        instructions = "\n".join(
+            line for line in DOCKERFILE.splitlines() if not line.lstrip().startswith("#")
+        )
+        assert "CONTAINER_LOCAL" not in instructions and "LOCAL_PEERS" not in instructions
+
+
+class TestDockerignore:
+    @pytest.mark.parametrize(
+        "pattern",
+        [".internal", "data", ".env", ".env.*", "*.db", "*.key", "**/node_modules", ".venv", ".git"],
+    )
+    def test_excludes(self, pattern: str) -> None:
+        assert pattern in DOCKERIGNORE
+
+    def test_keeps_build_inputs(self) -> None:
+        for needed in ("src", "web", "pyproject.toml", "uv.lock", "README.md"):
+            assert needed not in DOCKERIGNORE
+        assert "!.env.example" in DOCKERIGNORE
+
+
+class TestCompose:
+    def test_gateway_published_on_host_loopback_only(self) -> None:
+        gateway = COMPOSE["services"]["gateway"]
+        assert gateway["ports"] == ["127.0.0.1:8787:8787"]
+        for name, service in COMPOSE["services"].items():
+            if name != "gateway":
+                assert "ports" not in service, name
+
+    def test_container_local_only_with_loopback_publish(self) -> None:
+        for service in COMPOSE["services"].values():
+            env = service.get("environment") or {}
+            if str(env.get("KEYLADDER_CONTAINER_LOCAL", "")).lower() == "true" or env.get(
+                "KEYLADDER_LOCAL_PEERS"
+            ):
+                assert all(str(p).startswith("127.0.0.1:") for p in service.get("ports", [])), service
+
+    def test_no_hardcoded_secrets(self) -> None:
+        text = (ROOT / "compose.yaml").read_text()
+        assert "KEYLADDER_MASTER_KEY:" not in text
+        pg = COMPOSE["services"]["postgres"]["environment"]["POSTGRES_PASSWORD"]
+        assert pg.startswith("${KEYLADDER_PG_PASSWORD:?"), pg
+
+    def test_profiles_and_volumes(self) -> None:
+        services = COMPOSE["services"]
+        assert services["postgres"]["profiles"] == ["postgres"]
+        assert services["postgres"]["image"].startswith("postgres:16")
+        assert services["mock"]["profiles"] == ["mock"]
+        assert services["mock"]["network_mode"] == "service:gateway"
+        assert "--host" in services["mock"]["command"] and "127.0.0.1" in services["mock"]["command"]
+        assert "keyladder-data:/data" in services["gateway"]["volumes"]
+        assert (
+            services["gateway"]["environment"]["KEYLADDER_DATABASE_URL"]
+            == "${KEYLADDER_COMPOSE_DATABASE_URL:-}"
+        )
+
+    def test_fixed_gateway_matches_local_peer_rules(self) -> None:
+        from keyladder.security.local_peers import parse_network
+
+        gateway = COMPOSE["networks"]["keyladder"]["ipam"]["config"][0]["gateway"]
+        assert parse_network(f"{gateway}/32").prefixlen == 32
+
+    def test_hardening(self) -> None:
+        gateway = COMPOSE["services"]["gateway"]
+        assert gateway["read_only"] is True and gateway["cap_drop"] == ["ALL"]
+        assert "no-new-privileges:true" in gateway["security_opt"]
+
+
+def test_env_example_has_placeholders_only() -> None:
+    text = (ROOT / ".env.example").read_text()
+    for line in text.splitlines():
+        if line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if any(word in key for word in ("SECRET", "PASSWORD", "MASTER_KEY", "CREDENTIAL__")) and key not in (
+            "KEYLADDER_MASTER_KEY_FILE",
+        ):
+            assert value in ("",), (key, value)

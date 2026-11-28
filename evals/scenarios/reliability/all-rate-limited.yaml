@@ -1,0 +1,39 @@
+id: reliability.all-rate-limited
+version: 1
+category: reliability
+title: When every candidate is rate limited the client gets 429 with the smallest Retry-After
+tags: [fallback]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps:
+      - {status: 429, json: {error: {message: "slow down", type: requests, code: rate_limit_exceeded}}, headers: {retry-after: "20"}}
+  Q1/mock-text:
+    steps:
+      - {status: 429, json: {error: {message: "slow down", type: requests, code: rate_limit_exceeded}}, headers: {retry-after: "5"}}
+requests:
+  - id: r1
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 429
+      error_code: rate_limited
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [rate_limited, rate_limited]
+      headers: {retry-after: "5"}
+      trace: {status: error}
+  - id: while-cooling
+    body: {model: auto, messages: [{role: user, content: "hello"}]}
+    expect:
+      status: 503
+      error_code: no_eligible_candidates
+      upstream_calls: 0
+      trace:
+        rejected: {G1/mock-text: [cooldown], Q1/mock-text: [cooldown]}
+expect:
+  ledger: {states: {settled: 2}}

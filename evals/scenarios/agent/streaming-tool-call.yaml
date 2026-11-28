@@ -1,0 +1,22 @@
+id: agent.streaming-tool-call
+version: 1
+category: agent
+title: A streamed tool call reassembles into one valid call with id, name and JSON arguments
+tags: [streaming, tools]
+gateway:
+  models:
+    - {provider: groq, model_id: mock-tools, capabilities: [chat, streaming, tools]}
+  credentials:
+    - {provider: groq, name: Q1, priority: 1, models: [mock-tools], billing: free}
+requests:
+  - id: r1
+    body:
+      model: auto
+      stream: true
+      messages: [{role: user, content: "Use the tool."}]
+      tools:
+        - {type: function, function: {name: lookup, parameters: {type: object, required: [q, n], properties: {q: {type: string}, n: {type: integer, minimum: 1}}}}}
+    expect:
+      status: 200
+      stream: {done: true}
+      response: {finish_reason: tool_calls, tool_calls: 1, tool_args_valid: true}

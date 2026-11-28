@@ -1,0 +1,22 @@
+id: capability.streaming-required
+version: 1
+category: capability
+title: A streaming request skips a model that cannot stream
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, capabilities: [chat]}
+    - {provider: groq, model_id: mock-text, capabilities: [chat, streaming]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+requests:
+  - id: r1
+    body: {model: auto, stream: true, messages: [{role: user, content: "stream it"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      stream: {done: true}
+      trace:
+        rejected: {G1/mock-text: ["missing_capability:streaming"]}
+expect:
+  upstream: {never_called: [G1/mock-text]}

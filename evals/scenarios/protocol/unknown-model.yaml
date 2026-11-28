@@ -1,0 +1,23 @@
+id: protocol.unknown-model
+version: 1
+category: protocol
+title: An unknown model name is a typed 404 model_not_found with no upstream call
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+requests:
+  - id: r1
+    body:
+      model: does-not-exist
+      messages: [{role: user, content: "hi"}]
+    expect:
+      status: 404
+      error_code: model_not_found
+      upstream_calls: 0
+      response: {shape: error_openai}
+      trace: {status: rejected}
+expect:
+  ledger: {admitted: 0}
+  upstream: {total_calls: 0}

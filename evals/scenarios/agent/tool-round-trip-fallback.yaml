@@ -1,0 +1,45 @@
+id: agent.tool-round-trip-fallback
+version: 1
+category: agent
+title: When the tools model rate-limits mid-conversation, another tools model continues with intact ids
+tags: [fallback, tools]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text, capabilities: [chat, streaming]}
+    - {provider: nvidia, model_id: mock-tools, capabilities: [chat, streaming, tools]}
+    - {provider: groq, model_id: mock-tools, capabilities: [chat, streaming, tools]}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: nvidia, name: N1, priority: 2, models: [mock-tools], billing: free}
+    - {provider: groq, name: Q1, priority: 3, models: [mock-tools], billing: free}
+upstream:
+  N1/mock-tools:
+    steps: [mock-tools, mock-429]
+requests:
+  - id: call
+    body:
+      model: auto
+      messages: [{role: user, content: "Multiply 6 by 7 with the tool."}]
+      tools:
+        - {type: function, function: {name: multiply, parameters: {type: object, required: [a, b], properties: {a: {type: integer}, b: {type: integer}}}}}
+    expect:
+      status: 200
+      served_by: N1/mock-tools
+      response: {finish_reason: tool_calls, tool_names: [multiply], tool_args_valid: true}
+      trace:
+        rejected: {G1/mock-text: ["missing_capability:tools"]}
+  - id: result
+    continue_from: call
+    tool_result: "42"
+    body: {model: auto}
+    expect:
+      status: 200
+      served_by: Q1/mock-tools
+      route: [N1/mock-tools, Q1/mock-tools]
+      attempt_outcomes: [rate_limited, success]
+      tool_ids_preserved: true
+      response: {finish_reason: stop, content_contains: "Tool result received: 42"}
+      trace:
+        rejected: {G1/mock-text: ["missing_capability:tools"]}
+expect:
+  upstream: {never_called: [G1/mock-text]}

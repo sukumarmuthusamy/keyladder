@@ -1,0 +1,25 @@
+id: reliability.slow-first-token
+version: 1
+category: reliability
+title: A slow first token within the deadline still streams completely
+description: >
+  The upstream waits 250 ms before answering. In-process transports ignore httpx timeouts, so the
+  route's stream_first_byte_timeout_ms cannot be exercised here (see docs/evaluation.md); this
+  scenario checks the slow path completes and is attributed correctly.
+tags: [slow-first-token, streaming]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps: [{behavior: mock-text, delay_ms: 250}]
+requests:
+  - id: r1
+    body: {model: auto, stream: true, messages: [{role: user, content: "take your time"}]}
+    expect:
+      status: 200
+      served_by: G1/mock-text
+      stream: {done: true}
+      trace: {status: success}

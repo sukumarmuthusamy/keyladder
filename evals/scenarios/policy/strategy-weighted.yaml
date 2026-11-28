@@ -1,0 +1,31 @@
+id: policy.strategy-weighted
+version: 1
+category: policy
+title: "Strategy weighted: a seeded weighted shuffle puts the overwhelmingly heavier target first"
+description: >
+  Dry run with the runner's fixed request id (fixed seed). Weights 1,000,000 vs 1 make the expected
+  first choice a property of the algorithm, not a recorded coincidence; the full order is also checked
+  for stability by the reproducibility gate.
+tags: [strategy:weighted, dry-run]
+gateway:
+  models:
+    - {provider: gemini, model_id: m}
+    - {provider: groq, model_id: m}
+  credentials:
+    - {provider: gemini, name: Light, priority: 10, models: [m], billing: free}
+    - {provider: groq, name: Heavy, priority: 20, models: [m], billing: free}
+  routes:
+    - name: weighted
+      config:
+        version: 1
+        strategy: weighted
+        targets:
+          - {provider: gemini, weight: 1}
+          - {provider: groq, weight: 1000000}
+requests:
+  - id: plan
+    simulate: true
+    body: {model: weighted, messages: [{role: user, content: "x"}]}
+    expect: {plan: {order: [Heavy/m, Light/m]}}
+expect:
+  upstream: {total_calls: 0}

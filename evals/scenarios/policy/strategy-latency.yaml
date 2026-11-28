@@ -1,0 +1,24 @@
+id: policy.strategy-latency
+version: 1
+category: policy
+title: "Strategy latency: ascending EWMA latency, unknown latency gets the median prior"
+tags: [strategy:latency, dry-run]
+gateway:
+  models:
+    - {provider: gemini, model_id: m}
+    - {provider: nvidia, model_id: m}
+    - {provider: groq, model_id: m}
+  credentials:
+    - {provider: gemini, name: Slow, priority: 10, models: [m], billing: free}
+    - {provider: nvidia, name: NoData, priority: 20, models: [m], billing: free}
+    - {provider: groq, name: Fast, priority: 30, models: [m], billing: free}
+  health:
+    - {deployment: Slow/m, ewma_latency_ms: 900, success_count: 10}
+    - {deployment: Fast/m, ewma_latency_ms: 80, success_count: 10}
+  routes:
+    - {name: fastest, config: {version: 1, strategy: latency}}
+requests:
+  - id: plan
+    simulate: true
+    body: {model: fastest, messages: [{role: user, content: "x"}]}
+    expect: {plan: {order: [Fast/m, NoData/m, Slow/m]}}

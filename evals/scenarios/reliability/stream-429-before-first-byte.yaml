@@ -1,0 +1,25 @@
+id: reliability.stream-error-before-first-byte
+version: 1
+category: reliability
+title: A streaming request that fails before any output falls back transparently
+tags: [fallback, streaming]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    steps: [mock-429]
+requests:
+  - id: r1
+    body: {model: auto, stream: true, messages: [{role: user, content: "stream please"}]}
+    expect:
+      status: 200
+      served_by: Q1/mock-text
+      route: [G1/mock-text, Q1/mock-text]
+      attempt_outcomes: [rate_limited, success]
+      stream: {done: true, error_event: false}
+      response: {content_contains: "Mock reply to: stream please"}

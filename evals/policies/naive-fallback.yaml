@@ -1,0 +1,17 @@
+# Policy variant B for `keyladder eval run --compare-policy evals/policies/naive-fallback.yaml`.
+#
+# Loosens every route the way a "just make it work" ladder would: accept unknown capabilities, allow paid
+# fallback, retry after read timeouts (possible double billing), allow up to 10 attempts, and switch paid
+# usage on gateway-wide. The scenario expectations encode the safety invariants, so the checks this
+# variant fails are the mistakes it makes. Hard filters that the engine never lets a route disable
+# (missing capabilities, unknown price, key scope) still apply; benchmarks/ shows a naive client that
+# has none of them.
+name: naive-fallback
+description: unknown capabilities allowed, paid fallback allowed, retry after read timeout, 10 attempts
+route_overrides:
+  unknown_capability: allow
+  allow_paid_fallback: true
+  retry_uncertain: true
+  max_attempts: 10
+settings:
+  paid_usage_enabled: true

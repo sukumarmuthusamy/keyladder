@@ -1,0 +1,22 @@
+id: policy.strategy-cost
+version: 1
+category: policy
+title: "Strategy cost: ascending estimated maximum cost, free first"
+tags: [strategy:cost, dry-run]
+gateway:
+  settings: {paid_usage_enabled: true}
+  models:
+    - {provider: openai, model_id: pricey, free: false, price: [5000000, 15000000]}
+    - {provider: groq, model_id: cheap, free: false, price: [100000, 300000]}
+    - {provider: gemini, model_id: free-model, free: true, price: [0, 0]}
+  credentials:
+    - {provider: openai, name: Pricey, priority: 10, models: [pricey], billing: paid, paid_allowed: true}
+    - {provider: groq, name: Cheap, priority: 20, models: [cheap], billing: paid, paid_allowed: true}
+    - {provider: gemini, name: Free, priority: 30, models: [free-model], billing: free}
+  routes:
+    - {name: cheapest, config: {version: 1, strategy: cost, allow_paid_fallback: true}}
+requests:
+  - id: plan
+    simulate: true
+    body: {model: cheapest, max_tokens: 100, messages: [{role: user, content: "x"}]}
+    expect: {plan: {order: [Free/free-model, Cheap/cheap, Pricey/pricey]}}

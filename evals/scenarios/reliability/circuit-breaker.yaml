@@ -1,0 +1,28 @@
+id: reliability.circuit-breaker
+version: 1
+category: reliability
+title: Three consecutive upstream failures open the circuit; the next plan rejects the deployment
+tags: [fallback, circuit]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+upstream:
+  G1/mock-text:
+    default: mock-500
+requests:
+  - {id: f1, body: {model: auto, messages: [{role: user, content: "a"}]}, expect: {status: 200, route: [G1/mock-text, Q1/mock-text]}}
+  - {id: f2, body: {model: auto, messages: [{role: user, content: "b"}]}, expect: {status: 200, route: [G1/mock-text, Q1/mock-text]}}
+  - {id: f3, body: {model: auto, messages: [{role: user, content: "c"}]}, expect: {status: 200, route: [G1/mock-text, Q1/mock-text]}}
+  - id: open
+    body: {model: auto, messages: [{role: user, content: "d"}]}
+    expect:
+      status: 200
+      route: [Q1/mock-text]
+      trace:
+        rejected: {G1/mock-text: [circuit_open]}
+expect:
+  upstream: {calls: {G1/mock-text: 3, Q1/mock-text: 4}}

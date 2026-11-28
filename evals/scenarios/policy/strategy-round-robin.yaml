@@ -1,0 +1,27 @@
+id: policy.strategy-round-robin
+version: 1
+category: policy
+title: "Strategy round_robin: the persisted counter rotates the first choice on every request"
+tags: [strategy:round_robin]
+gateway:
+  models:
+    - {provider: gemini, model_id: m}
+    - {provider: nvidia, model_id: m}
+    - {provider: groq, model_id: m}
+  credentials:
+    - {provider: gemini, name: A, priority: 10, models: [m], billing: free}
+    - {provider: nvidia, name: B, priority: 20, models: [m], billing: free}
+    - {provider: groq, name: C, priority: 30, models: [m], billing: free}
+  routes:
+    - {name: rr, config: {version: 1, strategy: round_robin}}
+requests:
+  - id: plan-0
+    simulate: true
+    body: {model: rr, messages: [{role: user, content: "x"}]}
+    expect: {plan: {order: [A/m, B/m, C/m]}}
+  - {id: r1, body: {model: rr, messages: [{role: user, content: "1"}]}, expect: {status: 200, served_by: A/m}}
+  - {id: r2, body: {model: rr, messages: [{role: user, content: "2"}]}, expect: {status: 200, served_by: B/m}}
+  - {id: r3, body: {model: rr, messages: [{role: user, content: "3"}]}, expect: {status: 200, served_by: C/m}}
+  - {id: r4, body: {model: rr, messages: [{role: user, content: "4"}]}, expect: {status: 200, served_by: A/m}}
+expect:
+  upstream: {calls: {A/m: 2, B/m: 1, C/m: 1}}
