@@ -1,0 +1,58 @@
+# Keep the build context small and free of secrets/state.
+.git
+.github
+.internal
+.venv
+**/.venv
+**/__pycache__
+**/*.py[cod]
+.mypy_cache
+.ruff_cache
+.pytest_cache
+.coverage
+htmlcov
+dist
+build
+*.egg-info
+
+# local state and secrets
+data
+**/data
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.key
+*.key.*
+master.key*
+backups
+*.zip
+
+# node
+**/node_modules
+web/dist
+web/test-results
+web/playwright-report
+web/coverage
+src/keyladder/static/app
+
+# editor / OS
+.idea
+.vscode
+.DS_Store
+*.log
+
+# not needed in the image
+tests
+evals
+benchmarks
+docs
+examples
+scripts
+Makefile
+compose.yaml
+Dockerfile
+.dockerignore

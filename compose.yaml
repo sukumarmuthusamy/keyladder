@@ -1,0 +1,103 @@
+# Keyladder with Docker Compose.
+#
+#   cp .env.example .env            # edit placeholders; never commit .env
+#   docker compose up -d --build    # SQLite in the keyladder-data volume
+#   docker compose logs gateway     # the one-time setup link is printed here
+#
+# Optional profiles:
+#   docker compose --profile postgres up -d   # PostgreSQL 16 (set KEYLADDER_PG_PASSWORD and
+#                                             # KEYLADDER_COMPOSE_DATABASE_URL in .env first)
+#   docker compose --profile mock up -d       # scripted fake provider at http://127.0.0.1:8788 inside
+#                                             # the gateway's network namespace
+#
+# SECURITY ASSUMPTION: the port is published on host loopback only (127.0.0.1:8787). Because of that,
+# KEYLADDER_CONTAINER_LOCAL=true may treat the container's gateway (the only way host traffic arrives)
+# like loopback for http://localhost sign-in. Do NOT change the mapping to "8787:8787" or "0.0.0.0:..."
+# without removing KEYLADDER_CONTAINER_LOCAL and putting TLS in front (see docs/deployment.md).
+
+name: keyladder
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: keyladder:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      # Inside the container the server binds 0.0.0.0 (set in the image); host-side exposure is limited
+      # by the loopback-only port mapping above.
+      KEYLADDER_CONTAINER_LOCAL: "true"
+      KEYLADDER_LOG_LEVEL: ${KEYLADDER_LOG_LEVEL:-INFO}
+      # Empty = SQLite in /data. For the postgres profile set KEYLADDER_COMPOSE_DATABASE_URL in .env, e.g.
+      # postgresql+asyncpg://keyladder:<same password as KEYLADDER_PG_PASSWORD>@postgres:5432/keyladder
+      # (a separate name, so a local `keyladder serve` reading the same .env keeps using SQLite).
+      KEYLADDER_DATABASE_URL: ${KEYLADDER_COMPOSE_DATABASE_URL:-}
+      # The master key is generated in the data volume on first start (back up /data/master.key!).
+      # To supply it instead, prefer a Docker secret + KEYLADDER_MASTER_KEY_FILE over putting
+      # KEYLADDER_MASTER_KEY in this file: environment values are visible in `docker inspect`.
+    volumes:
+      - keyladder-data:/data
+    networks:
+      - keyladder
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keyladder
+      POSTGRES_USER: keyladder
+      POSTGRES_PASSWORD: ${KEYLADDER_PG_PASSWORD:?set KEYLADDER_PG_PASSWORD in .env (see .env.example)}
+    volumes:
+      - keyladder-pg:/var/lib/postgresql/data
+    networks:
+      - keyladder
+    # No published port: only the gateway (same network) can reach it.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keyladder -d keyladder"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mock:
+    profiles: ["mock"]
+    image: keyladder:local
+    # Shares the gateway's network namespace, so the mock stays loopback-only (127.0.0.1:8788) and the
+    # gateway reaches it there. Configure a custom provider with base_url http://127.0.0.1:8788/v1 and
+    # is_local=true to use it.
+    network_mode: "service:gateway"
+    depends_on:
+      - gateway
+    command: ["mock-upstream", "--host", "127.0.0.1", "--port", "8788"]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  keyladder:
+    # Fixed subnet so the gateway address is predictable (172.30.87.1). With Docker Desktop, if sign-in
+    # still reports tls_required, set KEYLADDER_LOCAL_PEERS to the peer address shown in the logs instead.
+    ipam:
+      config:
+        - subnet: 172.30.87.0/24
+          gateway: 172.30.87.1
+
+volumes:
+  keyladder-data:
+  keyladder-pg:
