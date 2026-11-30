@@ -12,8 +12,8 @@ paid accounts, who wants to know *why* a request went where it went.
 ![The credentials ladder](docs/images/credentials-ladder-light.png)
 
 > **Status:** pre-1.0. Everything below is implemented and covered by automated tests against scripted mock
-> providers. It has not yet been validated against every real provider listed; see
-> [Provider support](#provider-support).
+> providers. Groq, NVIDIA, OpenRouter, Cloudflare and Gemini free tiers were also validated live on
+> 2026-11-30; the other providers listed have not been; see [Provider support](#provider-support).
 
 ## What it does
 
@@ -94,7 +94,7 @@ from openai import OpenAI
 
 client = OpenAI(base_url="http://127.0.0.1:8787/v1", api_key="kl-...")
 reply = client.chat.completions.create(
-    model="auto",  # or a route name, or a concrete model such as "groq/llama-3.3-70b-versatile"
+    model="auto",  # or a route name, or a concrete model such as "groq/openai/gpt-oss-120b"
     messages=[{"role": "user", "content": "Hello"}],
 )
 print(reply.choices[0].message.content)
@@ -160,9 +160,12 @@ Built-in profiles:
 - third-party adapters through a plugin entry point (`keyladder.providers`).
 
 The bundled model catalog marks every capability as *documented* (taken from provider docs), *verified*
-(tested against the real API), *inferred*, *unknown* or *unsupported*. In this release no model is marked
-verified, and catalog prices are left empty rather than guessed, so paid routing stays off until you
-enter prices you trust. Free-tier limits change often; check them against your provider's current docs.
+(tested against the real API), *inferred*, *unknown* or *unsupported*. *Verified* appears only where a
+`keyladder live-check` probe confirmed it during the live validation of 2026-11-30 (Groq, NVIDIA,
+OpenRouter `:free`, Cloudflare and Gemini free tiers); everything else is at most *documented*. See
+[docs/live-validation-results.md](docs/live-validation-results.md) for what was validated live, what
+failed and the bugs it found. Catalog prices are left empty rather than guessed, so paid routing stays off
+until you enter prices you trust. Free-tier limits change often; check them against your provider's current docs.
 See [docs/providers.md](docs/providers.md) and [docs/compatibility.md](docs/compatibility.md).
 
 ## Evaluation and benchmarks
@@ -225,7 +228,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 - [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md)
 - [Routing](docs/routing.md) · [Quotas and limits](docs/quotas.md) · [Data model](docs/data-model.md)
 - [API](docs/api.md) · [Compatibility](docs/compatibility.md) · [Providers](docs/providers.md)
-- [Evaluation](docs/evaluation.md) · [Benchmarks](docs/benchmarks.md) · [Live validation](docs/live-validation.md)
+- [Evaluation](docs/evaluation.md) · [Benchmarks](docs/benchmarks.md) · [Live validation](docs/live-validation.md) · [Live results (2026-11-30)](docs/live-validation-results.md)
 
 ## Contributing
 

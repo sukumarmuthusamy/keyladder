@@ -49,6 +49,25 @@ are case-insensitive. List values are comma-separated.
 | `KEYLADDER_CREDENTIAL_IMPORT` | `true` | Import `KEYLADDER_CREDENTIAL__*` variables (environment and `.env`) at startup. Set `false` to ignore them. |
 | `KEYLADDER_CREDENTIAL_IMPORT_UPDATE` | `false` | Let `KEYLADDER_CREDENTIAL__*` variables overwrite an existing credential whose secret differs. |
 | `KEYLADDER_ENV_FILE` | `.env` | Which env file to read. |
+| `KEYLADDER_UPSTREAM_PROXY` | empty | Explicit HTTP(S) proxy for every call to a provider, e.g. `http://proxy.example:3128`. See "Upstream proxy" below. |
+| `KEYLADDER_UPSTREAM_CA_BUNDLE` | empty | Extra CA bundle (PEM file) trusted for provider calls, e.g. the CA of a TLS-inspecting proxy. |
+
+### Upstream proxy
+
+Keyladder ignores the system proxy variables (`HTTPS_PROXY`, `HTTP_PROXY`, `.netrc`) on purpose: provider
+calls carry API keys, so they only go through a proxy you name explicitly.
+
+- `KEYLADDER_UPSTREAM_PROXY=http://proxy.example:3128` sends every provider call through that proxy
+  (`http://` or `https://` proxy URLs only). Local providers on loopback (`localhost`, `127.0.0.1`,
+  `[::1]`, e.g. Ollama) always connect directly.
+- `KEYLADDER_UPSTREAM_CA_BUNDLE=/path/ca.pem` adds a CA bundle to trust for provider TLS, for a proxy that
+  inspects TLS. Without it, only the system trust store is used. Certificates are always verified.
+- In proxy mode the proxy resolves provider hostnames, and this host may not be able to. A public provider
+  hostname that does not resolve locally is then accepted after the name checks alone; IP literals,
+  local names (`localhost`, `.local`, `.internal`, ...) and metadata hosts are still refused. See the
+  threat model.
+- Both settings are read at startup. The dashboard, admin API and `/v1` clients are unaffected: only
+  outbound provider calls use the proxy.
 
 ### Credentials from the environment
 
@@ -78,6 +97,30 @@ On every startup, each such variable creates the credential `<provider>/<name>` 
 Env-imported credentials start with Keyladder's defaults (priority 100, no pool, paid usage not allowed).
 Adjust them in the dashboard or with `keyladder apply`.
 
+### Provider base-URL variables from the environment
+
+```
+KEYLADDER_PROVIDER__<SLUG>__<VARIABLE>=<value>
+```
+
+Some provider profiles have placeholders in their base URL. Cloudflare Workers AI uses
+`https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1`, so it needs
+`KEYLADDER_PROVIDER__CLOUDFLARE__ACCOUNT_ID=<your account id>`. On every startup, such a variable sets
+`settings.<variable>` on the provider (the same value you can set in the dashboard's Providers page or with
+`PATCH /admin/api/providers/{slug}` and `{"settings": {"account_id": "..."}}`).
+
+- The slug and variable are lower-cased; `_` in the slug also matches a `-` slug, as for credentials.
+- Only variables the provider's profile declares are accepted. Values must be 1-64 letters, digits, `_` or
+  `-`, so they can never change the host or add path segments. Anything else is skipped with a warning.
+- The value is set when the provider has none. A different stored value (for example one changed in the
+  dashboard) is kept with a warning, unless `KEYLADDER_CREDENTIAL_IMPORT_UPDATE=true`.
+- These values are not secret. They are read from the environment and `.env`, like credentials, and
+  `KEYLADDER_CREDENTIAL_IMPORT=false` turns this import off too.
+
+Until every variable of a provider is set, Keyladder never sends a request to it: its deployments are
+rejected with the routing reason `provider_not_configured`, the provider list shows the missing variables,
+and the credential test and model discovery refuse with the same reason.
+
 ## `.env.example`
 
 `.env.example` in the repository root lists every variable with placeholder or default values. Copy it to
@@ -102,6 +145,11 @@ keyladder apply keyladder.yaml --dry-run
 keyladder apply keyladder.yaml           # upsert by name; idempotent
 keyladder apply keyladder.yaml --prune   # also delete projects/pools/credentials/routes/limits not in the file
 ```
+
+`apply` first syncs the bundled model catalog (as the server does at startup), so a file can name catalog
+models on a fresh database. A complete free-tier example (Groq, two Gemini accounts, NVIDIA, Cloudflare and
+OpenRouter `:free`, with conservative limits and their sources) is in
+[`examples/free-tier-ladder.yaml`](../examples/free-tier-ladder.yaml).
 
 **How objects are matched.** Each object is matched by its natural key:
 

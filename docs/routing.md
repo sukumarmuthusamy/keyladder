@@ -25,7 +25,8 @@ Highest first. Nothing lower in the list can widen what a higher step allowed.
    1. an **alias** (an owner route, or a built-in preset);
    2. `provider/model_id`, when the prefix is a known provider slug and that provider has the model;
    3. an exact `model_id` on any provider. Ids may themselves contain `/`, for example
-      `meta/llama-3.3-70b-instruct`. To remove ambiguity, write `nvidia/meta/llama-3.3-70b-instruct`.
+      `openai/gpt-oss-120b`, which Groq and Hugging Face both serve. To remove ambiguity, write
+      `groq/openai/gpt-oss-120b`.
 
    Anything else returns `model_not_found`. A concrete model is a **pin**: only that model's
    deployments are candidates, with no fallback to another model.
@@ -156,7 +157,7 @@ Every strategy is deterministic for a given snapshot, `seed` and counter.
   "targets": [
     {"provider": "gemini", "model": "gemini-2.5-flash", "credentials": ["Gemini Primary", "Gemini Secondary"]},
     {"provider": "nvidia"},
-    {"model": "meta-llama/llama-3.3-70b-instruct:free"},
+    {"model": "google/gemma-4-31b-it:free"},
     {"provider": "groq"}
   ],
   "filters": {"free_only": true, "min_quality_tier": null, "providers_allow": null, "providers_deny": []},
@@ -213,6 +214,7 @@ Each rejected candidate carries one or more of the following codes.
 | `provider_denied` | The route's `providers_allow`/`providers_deny` excludes the provider. |
 | `model_not_allowed_for_key` | The key/project `allowed_models` excludes the model, or the key is restricted to `allowed_routes` with no `allowed_models` and the request pins a concrete model. |
 | `credential_project_denied` | The credential's allowed projects exclude this project. |
+| `provider_not_configured` | The provider's base URL has a variable that is not set (e.g. Cloudflare's `settings.account_id`); a plan note names the setting. |
 | `credential_disabled` / `credential_expired` | The credential is disabled, or `expires_at <= now`. |
 | `credential_model_denied` | The credential's allowed models exclude the model. |
 | `credential_quarantined` | An auth failure quarantined the credential and it has not been re-validated. |

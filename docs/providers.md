@@ -18,24 +18,26 @@
 |---|---|---|---|---|---|---|
 | OpenAI | `openai` | openai_compat | `https://api.openai.com/v1` | yes | yes (generic) | no |
 | Anthropic | `anthropic` | anthropic (native Messages) | `https://api.anthropic.com/v1` | yes | yes | no |
-| Google Gemini (OpenAI-compatible) | `gemini` | openai_compat | `https://generativelanguage.googleapis.com/v1beta/openai` | yes | yes (generic; Gemini 429 bodies covered) | no |
-| OpenRouter | `openrouter` | openai_compat | `https://openrouter.ai/api/v1` | yes | yes (generic) | no |
-| NVIDIA NIM | `nvidia` | openai_compat | `https://integrate.api.nvidia.com/v1` | yes | yes (generic) | no |
-| Groq | `groq` | openai_compat | `https://api.groq.com/openai/v1` | yes | yes (generic) | no |
-| Cerebras | `cerebras` | openai_compat | `https://api.cerebras.ai/v1` | yes | yes (generic) | no |
+| Google Gemini (OpenAI-compatible) | `gemini` | openai_compat | `https://generativelanguage.googleapis.com/v1beta/openai` | yes | yes (generic; Gemini 429 bodies covered) | free tier, 2026-11-30 (3 models chat; Gemini 2.5 refused for new users) |
+| OpenRouter | `openrouter` | openai_compat | `https://openrouter.ai/api/v1` | yes | yes (generic) | `:free`, 2026-11-30 (1 model, all five probes) |
+| NVIDIA NIM | `nvidia` | openai_compat | `https://integrate.api.nvidia.com/v1` | yes | yes (generic) | trial, 2026-11-30 (2 models) |
+| Groq | `groq` | openai_compat | `https://api.groq.com/openai/v1` | yes | yes (generic) | free plan, 2026-11-30 (2 models) |
+| Cerebras | `cerebras` | openai_compat | `https://api.cerebras.ai/v1` | yes | yes (generic) | no: 401 on 2026-11-30 (free access needs a card) |
 | Mistral | `mistral` | openai_compat | `https://api.mistral.ai/v1` | yes | yes (generic) | no |
 | DeepSeek | `deepseek` | openai_compat | `https://api.deepseek.com` | yes | yes (generic) | no |
 | Together AI | `together` | openai_compat | `https://api.together.xyz/v1` | yes | yes (generic) | no |
 | Cohere (compatibility API) | `cohere` | openai_compat | `https://api.cohere.ai/compatibility/v1` | yes | yes (generic) | no |
-| Hugging Face router | `huggingface` | openai_compat | `https://router.huggingface.co/v1` | yes | yes (generic) | no |
+| Hugging Face router | `huggingface` | openai_compat | `https://router.huggingface.co/v1` | yes | yes (generic) | no: 402 on 2026-11-30 (free accounts need pre-paid credits) |
 | SambaNova | `sambanova` | openai_compat | `https://api.sambanova.ai/v1` | yes | yes (generic) | no |
-| Cloudflare Workers AI | `cloudflare` | openai_compat | `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1` | yes | yes (generic) | no |
+| Cloudflare Workers AI | `cloudflare` | openai_compat | `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1` | yes | yes (generic) | free plan, 2026-11-30 (2 models) |
 | Ollama (local) | `ollama` | openai_compat | `http://127.0.0.1:11434/v1` (local, overridable) | yes | yes (generic) | no |
 | Custom OpenAI-compatible | `custom_openai` | openai_compat | owner-supplied, egress-validated | yes | yes (generic) | no |
 | Keyladder mock | `mock` | mock (openai_compat) | `http://127.0.0.1:8790/v1` | yes | yes | n/a |
 
 "Mock-tested (generic)" means the profile's adapter type and quirk mechanisms are covered by tests
-against a fake upstream. It does not mean we tested against that provider's real behaviour.
+against a fake upstream. It does not mean we tested against that provider's real behaviour. "Live-verified" names
+what was checked against the real API on 2026-11-30 with the owner's free keys; details, failures and the
+bugs found are in [live-validation-results.md](live-validation-results.md).
 
 ## Quirks encoded (as documented, unverified on 2026-11-26)
 
@@ -43,27 +45,31 @@ against a fake upstream. It does not mean we tested against that provider's real
 |---|---|
 | OpenAI | `max_tokens` is renamed to `max_completion_tokens`, because reasoning models reject `max_tokens`. |
 | Anthropic | Native adapter: `x-api-key` and `anthropic-version: 2023-06-01`. `seed`/`metadata` are dropped and recorded. `presence_penalty`, `frequency_penalty`, `logprobs` and `top_logprobs` are refused for this provider. `response_format` (JSON modes), `reasoning_effort` and `temperature > 1` are refused. When the client sends no `max_tokens`, the adapter defaults it to `min(4096, model max)`. System messages that appear mid-conversation are hoisted into the system prompt, and the trace shows this as `hoisted_system_messages`. |
-| Gemini | Limits are per Google Cloud project, not per key: put keys from one project in one **quota pool**. Daily limits reset at midnight Pacific (`quota_reset_tz`). A per-minute 429 body mentions "quota" and "billing", so the classifier checks retry hints and per-minute wording before quota wording. |
+| Gemini | Limits are per Google Cloud project, not per key: put keys from one project in one **quota pool**. Daily limits reset at midnight Pacific (`quota_reset_tz`). A per-minute 429 body mentions "quota" and "billing", so the classifier checks retry hints and per-minute wording before quota wording. `GET /models` returns ids as `models/gemini-2.5-flash`; the `model_id_prefix: "models/"` quirk strips that prefix when model lists are read (live-check, discovery), while requests keep the bare id (live listing, 2026-11-30). |
 | OpenRouter | The attribution header `X-Title` is sent only if the owner opts in (`send_optional_headers`). `/models` is public, so credential checks use `/key` instead (endpoint from prior knowledge). Usage arrives in the final stream chunk. |
 | Groq | `messages[].name` is dropped. `logprobs` and `top_logprobs` are refused for Groq. `logit_bias` passthrough is dropped. |
 | Cohere | `metadata` is dropped; `top_logprobs` is refused. A search summary lists more unsupported parameters (`store`, `logit_bias`, `n`, ...); `n` is already limited to 1 gateway-wide. |
 | Cerebras | Third-party sources claim 400s on `frequency_penalty`, `presence_penalty`, `logit_bias` and `parallel_tool_calls`. These are **not encoded** until verified. |
-| Cloudflare | The `{account_id}` base-URL variable comes from provider or credential config and is validated to `[A-Za-z0-9_-]{1,64}`. |
+| Cloudflare | The `{account_id}` base-URL variable comes from the provider's `settings.account_id`: set it on the Providers page (Configure), with `PATCH /admin/api/providers/cloudflare` and `{"settings": {"account_id": "..."}}`, or with `KEYLADDER_PROVIDER__CLOUDFLARE__ACCOUNT_ID` (see [configuration](configuration.md)). Values are validated to `[A-Za-z0-9_-]{1,64}`. Until it is set, Cloudflare credentials are rejected with `provider_not_configured` and nothing is sent. The rendered URL is egress-checked before every dispatch, like an owner URL. The OpenAI-compatible `GET .../ai/v1/models` answers 405, so the key check uses `GET /client/v4/user/tokens/verify` and the model list comes from `GET /client/v4/accounts/{account_id}/ai/models/search?task=Text Generation` (`result[].name`). Both are declared as paths relative to the rendered base URL (`../` climbs one path segment, never leaving the host). Daily limits reset at 00:00 UTC (`quota_reset_tz: UTC`). |
 | custom_openai | Stream usage is assumed unsupported, so usage is estimated, until configured otherwise. |
 
-## Free tiers (as documented, unverified on 2026-11-26)
+## Free tiers (rechecked 2026-11-30 for Gemini, Groq, NVIDIA, OpenRouter, Cloudflare, Cerebras, Hugging Face; others as of 2026-11-26)
+
+These come from second-hand summaries of the official pages (the doc hosts were not reachable directly)
+and from the owner's live model listings. The exact texts, with sources, are the profiles'
+`free_tier_notes` in `catalog/providers.yaml`.
 
 | Provider | What we know |
 |---|---|
-| Gemini | Free tier with per-project RPM/TPM/RPD limits, per model. Free-tier content may be used to improve Google products. |
-| Groq | Free tier with per-model limits. |
+| Gemini | Free tier with per-project RPM/TPM/RPD limits, per model; RPD resets at midnight Pacific. Not every model has a free tier. Free-tier content may be used to improve Google products. |
+| Groq | Free plan; limits apply per organization and per model (keys of one organization share them). Preview models can be discontinued at short notice. |
 | Mistral | "Experiment" tier: 1 req/s, 500k tokens/min, 1B tokens/month. **API data on this tier may be used for training.** |
-| NVIDIA | Free hosted endpoints for prototyping. About 40 RPM, per a third-party report. |
-| OpenRouter | A few `:free` models with low daily limits. |
-| Cloudflare | 10,000 neurons/day. Reset time unknown. |
+| NVIDIA | Free trial use of the hosted catalog for prototyping. Credits were replaced by per-model rate limits that NVIDIA does not publish; about 40 RPM is commonly reported. |
+| OpenRouter | `:free` models: 20 requests/min, and 50 requests/day (1,000/day once $10 of credits has been purchased), shared by all `:free` requests of the account. |
+| Cloudflare | 10,000 neurons/day for every model, reset at 00:00 UTC; on the free plan requests fail rather than bill. Models marked `require_workers_paid` need the paid plan (`free_tier: false`). |
 | Cohere | Trial keys: 1,000 calls/month, not for production. |
-| Cerebras | No renewing free tier: a one-time $5 credit valid for 30 days. Its models are marked `free_tier: false`. |
-| Hugging Face | Monthly credits ($0.10 free, $2 PRO), not a free tier. Its models are marked `free_tier: null`, which routing treats as paid. |
+| Cerebras | No free tier: the no-card free tier ended on 2026-07-21 (one-time starter credit with a payment method, now a pay-as-you-go Developer tier). Its models are marked `free_tier: false`. |
+| Hugging Face | Monthly credits (about $0.10 free, $2 PRO), not a free tier; no router provider is marked free. Its models are marked `free_tier: null`, which routing treats as paid. |
 | OpenAI, Anthropic, DeepSeek | No free API tier. |
 | Together, SambaNova | Unknown. |
 

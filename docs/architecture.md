@@ -99,7 +99,7 @@ Boundary rules (enforced by an import-linter style test):
   health and admission.
 - **Route**: what a client names in `model`. Either:
   - an alias (e.g. `auto`, `fast`, `coder`) with a strategy and an ordered list of targets, or
-  - a concrete model (`gemini-2.5-flash`, or provider-qualified `groq/llama-3.3-70b-versatile`), which is
+  - a concrete model (`gemini-2.5-flash`, or provider-qualified `groq/openai/gpt-oss-120b`), which is
     a pin: only deployments of that model are candidates, no fallback to another model unless the
     request or route allows it.
 - **Project** and **virtual key**: keys belong to one project; project carries route permissions,

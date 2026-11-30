@@ -53,7 +53,8 @@ For every enabled credential this does the following:
 - Checks the key with the provider's documented no-cost endpoint (usually the model listing).
 - Lists the provider's models and compares them with Keyladder's catalog:
   - **missing upstream**: catalog models the provider no longer lists. Their ids changed or the models
-    were retired, so routing to them would fail.
+    were retired, so routing to them would fail. Models the catalog already marks `retired` are not
+    listed here. Listing ids are normalised first (Gemini's `models/` prefix is stripped).
   - **not in the registry**: models the provider lists that Keyladder does not know yet.
 - Records the result on the credential (last validated, healthy or quarantined), as the dashboard's
   **Test** button does. Add `--no-write` to record nothing.
@@ -99,7 +100,9 @@ What gets planned:
   credential's *paid allowed* option. The plan then marks each such row `PAID` with the reason, and prints a loud warning.
   Leave this alone unless you mean it.
 - **Only useful probes.** Capabilities documented as unsupported, and those already verified, are skipped.
-  Use `--reprobe` to repeat verified ones.
+  `--reprobe` repeats verified ones, and also re-tests an `unsupported` state that **a probe recorded**
+  (source `live_probe`; it may have been an artefact of an earlier, smaller budget). A capability
+  *documented* as unsupported (by the catalog or by you) is never probed, not even with `--reprobe`.
 - **Which models.** Models you assigned to the credential, otherwise every catalog model of that provider
   that the free check found upstream. Pick exact models with `--model provider/model_id` (repeatable).
 - **Hard caps** (per run):
@@ -116,16 +119,20 @@ What gets planned:
 
 | Setup | Probe calls at most | Time at least | Tokens at most |
 |---|---|---|---|
-| 1 provider | 6 | about 10 s | about 210 input, 144 output |
-| 3 providers | 18 | about 30 s (calls run one at a time) | about 630 input, 432 output |
-| 4 or more providers | 20 (total cap) | about 35 s | about 670 input, 464 output |
+| 1 provider | 6 | about 10 s | about 210 input, 1,152 output |
+| 3 providers | 18 | about 30 s (calls run one at a time) | about 630 input, 3,456 output |
+| 4 or more providers | 20 (total cap) | about 35 s | about 670 input, 3,712 output |
 
 - **Time:** calls run one at a time. 6 calls to one provider, with 2 s between them, take at least 10 s
   plus the providers' response times.
 - **Tokens:** the input figures are Keyladder's rough estimates, and the output figures are the
   `max_tokens` limits, so real use is usually lower.
-- **Token limits per call:** `chat` and `streaming` use `max_tokens` 16; `tools`, `json_object` and
-  `json_schema` use 32; `vision` uses 16. Each prompt is a single short sentence.
+- **Token limits per call:** `chat` and `streaming` use `max_tokens` 128; `tools`, `json_object` and
+  `json_schema` use 256; `vision` uses 64. Each prompt is a single short sentence. The output limits are
+  larger than the answers need because reasoning models (for example Groq's gpt-oss or Cloudflare's
+  Gemma 4) spend output tokens on hidden reasoning first: with the old 16/32-token limits they stopped at
+  `finish=length` with no answer, and a JSON probe "failed to validate". The 1-provider row is 5 probes on
+  one model (128 + 128 + 256 + 256 + 256) plus one `chat` on the next.
 
 These numbers come only from Keyladder's caps. They say nothing about your provider's own limits or free
 quota; check those in the provider's console.
@@ -158,8 +165,8 @@ if there was one. The prompt and the response text are never printed, and neithe
 | Result | Meaning | Recorded |
 |---|---|---|
 | `verified` | the model did it (answered, streamed, called the tool, returned valid JSON) | capability = `verified`, source `live_probe`, with the time |
-| `unsupported` | plain chat worked, but the same request with this feature was rejected with a clear 400/422 | capability = `unsupported` |
-| `inconclusive` | it answered but not as asked (for example no tool call, or truncated JSON) | nothing; the state is unchanged |
+| `unsupported` | plain chat worked, but the same request with this feature was rejected with a 400/422 that **explicitly** says the feature or parameter is not supported (for example "does not support tools", "unknown parameter") | capability = `unsupported` |
+| `inconclusive` | it answered but not as asked (no tool call, truncated or invalid JSON), or a 400/422 reported a *generation* failure rather than a feature rejection (for example Groq's "Failed to validate JSON … `failed_generation`", or `tool_use_failed`) | nothing; the state is unchanged |
 | `error` | network, rate limit, server error, ... | nothing |
 | `not_run` | skipped because of a stop rule or a cap | nothing |
 

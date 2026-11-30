@@ -38,5 +38,20 @@ First public development version. Nothing has been released yet.
   comparison benchmark (`keyladder bench`).
 - **Live checks:** `keyladder live-check`, a no-cost key validation, with opt-in, capped capability
   probes on free models.
+- **Live validation (2026-11-30):** checked against real free-tier keys for Groq, Gemini (two separate
+  accounts), NVIDIA, OpenRouter and Cloudflare. Capabilities confirmed live are marked `verified` in the
+  catalog. Results: [docs/live-validation-results.md](docs/live-validation-results.md).
+  - `KEYLADDER_UPSTREAM_PROXY` and `KEYLADDER_UPSTREAM_CA_BUNDLE` for reaching providers through an
+    explicit proxy.
+  - Provider URL variables such as Cloudflare's account ID, set in the dashboard or with
+    `KEYLADDER_PROVIDER__CLOUDFLARE__ACCOUNT_ID`.
+  - `examples/free-tier-ladder.yaml`, a free-tier configuration with per-account limits.
+  - Fixes found by the live run:
+    - the model catalog was refreshed from the providers' own listings;
+    - Gemini's `models/` id prefix is stripped;
+    - Cloudflare uses its own key-check and model-list endpoints;
+    - live-check gives reasoning models enough output tokens and only records "unsupported" on an
+      explicit rejection;
+    - Gemini's "no longer available to new users" 404 is treated as a missing model.
 - **Operations:** a Docker image, a compose file with optional PostgreSQL and mock profiles, backups and
   restore, and a CLI for configuration import/export.
