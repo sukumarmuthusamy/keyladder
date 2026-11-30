@@ -95,7 +95,9 @@ class TestCompose:
         text = (ROOT / "compose.yaml").read_text()
         assert "KEYLADDER_MASTER_KEY:" not in text
         pg = COMPOSE["services"]["postgres"]["environment"]["POSTGRES_PASSWORD"]
-        assert pg.startswith("${KEYLADDER_PG_PASSWORD:?"), pg
+        # read from the environment, never a literal and never a non-empty default; not ":?" because compose
+        # interpolates profile-disabled services too (that broke `docker compose up -d` without a .env)
+        assert pg == "${KEYLADDER_PG_PASSWORD:-}", pg
 
     def test_profiles_and_volumes(self) -> None:
         services = COMPOSE["services"]
