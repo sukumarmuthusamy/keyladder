@@ -111,6 +111,34 @@ class Settings(BaseSettings):
         description="Let KEYLADDER_CREDENTIAL__* variables overwrite an existing credential's secret.",
     )
     setup_token_ttl_minutes: int = Field(default=24 * 60, ge=5)
+    upstream_proxy: str | None = Field(
+        default=None,
+        description="Explicit HTTP(S) proxy for calls to providers, e.g. http://proxy.example:3128. System "
+        "proxy variables (HTTPS_PROXY) are deliberately ignored; local providers (loopback) bypass it.",
+    )
+    upstream_ca_bundle: Path | None = Field(
+        default=None,
+        description="Extra CA bundle (PEM) to trust for provider calls, e.g. a TLS-inspecting proxy's CA.",
+    )
+
+    @field_validator("upstream_proxy", "upstream_ca_bundle", mode="before")
+    @classmethod
+    def _empty_upstream_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("upstream_proxy")
+    @classmethod
+    def _proxy_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname:
+            raise ValueError("upstream_proxy must be an http:// or https:// URL")
+        return value
 
     @field_validator("master_key", "master_key_file", "database_url", mode="before")
     @classmethod

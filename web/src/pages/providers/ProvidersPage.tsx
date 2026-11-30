@@ -7,6 +7,7 @@ import {
   Power,
   RefreshCcw,
   Search,
+  Settings2,
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -48,10 +49,18 @@ import {
 } from './CredentialActions';
 import { AddCredentialDrawer, EditCredentialDrawer, RotateSecretDialog } from './CredentialForms';
 import { Ladder } from './Ladder';
+import { ProviderVariablesDialog } from './ProviderVariablesDialog';
+
+/** "set settings.account_id" style hint for a provider whose base URL still has placeholders. */
+function missingHint(p: Provider | undefined): string | null {
+  const missing = p?.missing_variables ?? [];
+  return missing.length ? `not configured: set ${missing.join(', ')}` : null;
+}
 
 type Dialogs =
   | { kind: 'edit' | 'rotate' | 'test' | 'discover' | 'delete'; credential: Credential }
   | { kind: 'add' | 'bulk' | 'custom' }
+  | { kind: 'configure'; provider: Provider }
   | null;
 
 export default function ProvidersPage() {
@@ -271,8 +280,16 @@ export default function ProvidersPage() {
             description={
               <>
                 <code>{g.slug}</code>
-                {g.provider?.base_url ? <> · {g.provider.base_url}</> : null} · {g.items.length}{' '}
-                credential{g.items.length === 1 ? '' : 's'}
+                {g.provider?.effective_base_url || g.provider?.base_url ? (
+                  <> · {g.provider.effective_base_url ?? g.provider.base_url}</>
+                ) : null}{' '}
+                · {g.items.length} credential{g.items.length === 1 ? '' : 's'}
+                {missingHint(g.provider) ? (
+                  <>
+                    {' '}
+                    <Badge tone="warning">{missingHint(g.provider)}</Badge>
+                  </>
+                ) : null}
               </>
             }
             padding="flush"
@@ -356,7 +373,30 @@ export default function ProvidersPage() {
                 id: 'url',
                 header: 'Base URL',
                 hideWhenCollapsed: true,
-                cell: (p) => <span className={styles.mono}>{p.base_url ?? '—'}</span>,
+                cell: (p) => (
+                  <span className={styles.nameCell}>
+                    <span className={styles.mono}>{p.effective_base_url ?? p.base_url ?? '—'}</span>
+                    {missingHint(p) ? <Badge tone="warning">{missingHint(p)}</Badge> : null}
+                  </span>
+                ),
+              },
+              {
+                id: 'configure',
+                header: <span className="sr-only">Configure</span>,
+                headerText: 'Configure',
+                align: 'end',
+                cell: (p) =>
+                  p.base_url_variables?.length ? (
+                    <Button
+                      size="sm"
+                      variant={p.missing_variables?.length ? 'primary' : 'ghost'}
+                      iconStart={<Settings2 size={14} />}
+                      onClick={() => setDialog({ kind: 'configure', provider: p })}
+                      aria-label={`Configure ${p.display_name}`}
+                    >
+                      Configure
+                    </Button>
+                  ) : null,
               },
               {
                 id: 'enabled',
@@ -413,6 +453,10 @@ export default function ProvidersPage() {
       />
       <DeleteCredential
         credential={dialog?.kind === 'delete' ? dialog.credential : null}
+        onClose={close}
+      />
+      <ProviderVariablesDialog
+        provider={dialog?.kind === 'configure' ? dialog.provider : null}
         onClose={close}
       />
     </>

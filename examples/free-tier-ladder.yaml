@@ -1,0 +1,118 @@
+# A free-tier provider ladder for `keyladder apply` (like the stack validated live on 2026-11-30; see
+# docs/live-validation-results.md).
+#
+#   keyladder apply examples/free-tier-ladder.yaml --dry-run    # shows the plan, changes nothing
+#   keyladder apply examples/free-tier-ladder.yaml
+#
+# Secrets are only ${KEYLADDER_SECRET_*} references: put the real keys in your environment or .env, never
+# in this file. Cloudflare also needs your account id (not secret): uncomment the `providers` entry below and
+# put it there, or set KEYLADDER_PROVIDER__CLOUDFLARE__ACCOUNT_ID in the environment instead. Until it is
+# set, Cloudflare is never called (routing reason provider_not_configured), so the rest of the ladder works.
+#
+# The limits are Keyladder's own conservative caps, set *below* the providers' documented free limits so the
+# ladder moves on before a provider starts answering 429. Each cites its source (the free_tier_notes in
+# src/keyladder/catalog/providers.yaml, checked 2026-11-30, mostly second-hand summaries). Provider limits
+# change: check your own console and adjust. Daily windows reset at midnight UTC unless noted.
+version: 1
+
+settings:
+  paid_usage_enabled: false        # free tiers only; a paid model is never called
+
+# providers:
+#   - slug: cloudflare
+#     settings:
+#       account_id: 0123456789abcdef0123456789abcdef   # yours: 32 hex characters from the Cloudflare dashboard
+
+# Two Gemini keys from two *separate Google accounts*: their free quotas are independent, so each gets its
+# own pool. Never put keys of different accounts in one pool (a pool says "these keys share one quota"),
+# and never put two keys of the same Google Cloud project in different pools.
+pools:
+  - name: gemini-account-a
+    provider: gemini
+    description: "Google account A (its own free-tier project quota)"
+  - name: gemini-account-b
+    provider: gemini
+    description: "Google account B (its own free-tier project quota)"
+
+projects:
+  - slug: app
+    name: My app
+
+# The ladder: lower priority is tried first. Fast, generous free tiers first; Gemini twice (two accounts);
+# NVIDIA and Cloudflare as deeper fallbacks; OpenRouter :free last (its daily allowance is account-wide).
+credentials:
+  - provider: groq
+    name: groq-free
+    secret: ${KEYLADDER_SECRET_GROQ}
+    priority: 10
+    models:
+      - {model: openai/gpt-oss-120b, rank: 0}
+      - {model: openai/gpt-oss-20b, rank: 1}
+  - provider: gemini
+    name: gemini-a
+    secret: ${KEYLADDER_SECRET_GEMINI_A}
+    priority: 20
+    pool: gemini-account-a
+    models:
+      - {model: gemini-3.5-flash-lite, rank: 0}
+      - {model: gemini-3.5-flash, rank: 1}
+      - {model: gemini-3.1-flash-lite, rank: 2}
+  - provider: gemini
+    name: gemini-b
+    secret: ${KEYLADDER_SECRET_GEMINI_B}
+    priority: 30
+    pool: gemini-account-b
+    models:
+      - {model: gemini-3.5-flash-lite, rank: 0}
+      - {model: gemini-3.5-flash, rank: 1}
+      - {model: gemini-3.1-flash-lite, rank: 2}
+  - provider: nvidia
+    name: nvidia-trial
+    secret: ${KEYLADDER_SECRET_NVIDIA}
+    priority: 40
+    models:
+      - {model: minimaxai/minimax-m3.1-flash, rank: 0}
+      - {model: nvidia/nemotron-3.5-lightning-30b-a3b, rank: 1}
+  - provider: cloudflare
+    name: cloudflare-free
+    secret: ${KEYLADDER_SECRET_CLOUDFLARE}
+    priority: 50
+    models:
+      - {model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", rank: 0}
+      - {model: "@cf/google/gemma-4-26b-a4b-it", rank: 1}
+  - provider: openrouter
+    name: openrouter-free
+    secret: ${KEYLADDER_SECRET_OPENROUTER}
+    priority: 60
+    # Only ':free' variants: explicit model rows restrict the credential to exactly these.
+    models:
+      - {model: "nvidia/nemotron-3.5-super-vl:free", rank: 0}
+      - {model: "google/gemma-4-31b-it:free", rank: 1}
+
+routes:
+  # `free`: the auto ladder restricted to free deployments (a paid model is never a candidate).
+  - name: free-ladder
+    description: "Every free deployment, in ladder order"
+    config: {version: 1, strategy: priority, filters: {free_only: true}, max_attempts: 4}
+
+limits:
+  # Groq free plan: about 30 requests/min and 1,000 requests/day for openai/gpt-oss-120b, per organization
+  # (third-party report quoted in providers.yaml; the console's limits page is authoritative).
+  - {name: groq-rpm, scope_type: credential, scope: groq/groq-free, metric: requests, window_kind: rolling, window_seconds: 60, cap: 25}
+  - {name: groq-rpd, scope_type: credential, scope: groq/groq-free, metric: requests, window_kind: day, cap: 900}
+  # Gemini free tier: per project and per model, and small for the newest models (providers.yaml: limits
+  # vary by model, RPD resets at midnight Pacific). Conservative caps per account.
+  - {name: gemini-a-rpm, scope_type: pool, scope: gemini-account-a, metric: requests, window_kind: rolling, window_seconds: 60, cap: 8}
+  - {name: gemini-a-rpd, scope_type: pool, scope: gemini-account-a, metric: requests, window_kind: day, timezone: America/Los_Angeles, cap: 200}
+  - {name: gemini-b-rpm, scope_type: pool, scope: gemini-account-b, metric: requests, window_kind: rolling, window_seconds: 60, cap: 8}
+  - {name: gemini-b-rpd, scope_type: pool, scope: gemini-account-b, metric: requests, window_kind: day, timezone: America/Los_Angeles, cap: 200}
+  # NVIDIA hosted trial: per-model limits are not published; ~40 RPM is commonly reported (providers.yaml).
+  - {name: nvidia-rpm, scope_type: credential, scope: nvidia/nvidia-trial, metric: requests, window_kind: rolling, window_seconds: 60, cap: 30}
+  # Cloudflare Workers AI free plan: 10,000 neurons/day (providers.yaml); neurons are not tokens, so a
+  # modest request cap stands in for it.
+  - {name: cloudflare-rpd, scope_type: credential, scope: cloudflare/cloudflare-free, metric: requests, window_kind: day, cap: 300}
+  # OpenRouter ':free': 20 requests/min and 1,000 requests/day once $10 of credits were bought (50/day
+  # without); account-wide across all ':free' models (providers.yaml). Without the credits, set the daily
+  # cap to 45.
+  - {name: openrouter-rpm, scope_type: credential, scope: openrouter/openrouter-free, metric: requests, window_kind: rolling, window_seconds: 60, cap: 18}
+  - {name: openrouter-rpd, scope_type: credential, scope: openrouter/openrouter-free, metric: requests, window_kind: day, cap: 900}

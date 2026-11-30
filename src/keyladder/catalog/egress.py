@@ -250,6 +250,11 @@ def _check_plain_http(scheme: str, is_local: bool) -> None:
         raise EgressError("https_required", "plain http is only allowed when every address is local")
 
 
+def valid_variable_value(value: object) -> bool:
+    """The rule :func:`render_base_url` applies to every value (``[A-Za-z0-9_-]{1,64}``)."""
+    return isinstance(value, str) and _VAR_VALUE.match(value) is not None
+
+
 def render_base_url(template: str, variables: Mapping[str, str]) -> str:
     """Substitute ``{name}`` placeholders. Values are restricted to ``[A-Za-z0-9_-]{1,64}`` so they cannot
     change the host or inject path segments."""

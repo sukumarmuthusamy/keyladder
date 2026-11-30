@@ -275,6 +275,9 @@ class Executor:
             if provider is None:
                 self._skip(c, "provider_unavailable")
                 continue
+            if not provider.configured:  # defence in depth: routing already rejects these
+                self._skip(c, f"provider_not_configured: {provider.configure_hint()}")
+                continue
             est_cost = c.estimated_max_cost_micro_usd
             if c.is_paid and est_cost is None:  # defensive: the engine never plans these
                 self._skip(c, "price_unknown")

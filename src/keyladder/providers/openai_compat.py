@@ -52,6 +52,7 @@ from keyladder.providers.base import (
     UsageReport,
     build_upstream_headers,
     estimate_usage,
+    join_profile_path,
     parse_rate_limit_headers,
     parse_retry_after,
 )
@@ -142,6 +143,9 @@ class ErrorInfo:
     moderation: bool
 
 
+_MODEL_GONE_WORDS = ("not found", "not exist", "unknown", "no longer available", "decommissioned")
+
+
 def extract_error_info(data: Any, body: bytes) -> ErrorInfo:
     """Parse OpenAI, OpenRouter and Google (Gemini) error shapes into ``ErrorInfo``."""
     if isinstance(data, list) and data:
@@ -224,8 +228,9 @@ def classify_openai_error(
     machine codes, never from free-text substrings of a 400 body (which can echo client input). Moderation
     responses (``flagged``/``moderation`` or OpenRouter ``metadata.reasons``) are ``content_filtered``
     even when sent as HTTP 403. A 404 is ``model_not_found`` only when it names the model (structured
-    code, the upstream model id, or model-not-found wording); OpenRouter's "No endpoints found that
-    support ..." is ``invalid_request``; other 404s are ``upstream_unavailable`` (misrouted endpoint).
+    code, the upstream model id, or model-not-found / "no longer available" wording); OpenRouter's
+    "No endpoints found that support ..." is ``invalid_request``; other 404s are ``upstream_unavailable``
+    (misrouted endpoint).
 
     429: structured ``insufficient_quota`` or a daily quota id/wording -> ``quota_exhausted`` (cooldown
     until local midnight in ``quota_reset_tz`` when known); per-minute quota id/wording or a retry hint of
@@ -288,7 +293,9 @@ def classify_openai_error(
         if "no endpoints found" in low:
             return err(ErrorClass.INVALID_REQUEST)
         names_model = upstream_model is not None and upstream_model.lower() in low
-        model_wording = "model" in low and ("not found" in low or "not exist" in low or "unknown" in low)
+        # "no longer available (to new users)": Gemini's answer for a model retired for new projects
+        # (live 2026-11-30, a 404 with google.rpc status NOT_FOUND).
+        model_wording = "model" in low and has(_MODEL_GONE_WORDS)
         if codes & _STRUCTURED_MODEL or names_model or model_wording:
             return err(ErrorClass.MODEL_NOT_FOUND)
         return err(ErrorClass.UPSTREAM_UNAVAILABLE)
@@ -458,6 +465,21 @@ def _normalize_raw_choices(raw: Any, adjustments: list[str], *, chunk: bool) -> 
                             tc["type"] = "function"
                 if not calls:
                     body.pop("tool_calls")
+
+
+def _property(item: Mapping[str, Any], name: str) -> int | None:
+    """A numeric entry of a Cloudflare-style ``properties: [{property_id, value}]`` list, if present."""
+    props = item.get("properties")
+    if not isinstance(props, list):
+        return None
+    for prop in props:
+        if isinstance(prop, dict) and prop.get("property_id") == name:
+            value = prop.get("value")
+            if isinstance(value, str) and value.isdigit():
+                return int(value)
+            if isinstance(value, int) and not isinstance(value, bool):
+                return value
+    return None
 
 
 def _join_url(base_url: str, path: str) -> str:
@@ -777,7 +799,7 @@ class OpenAICompatAdapter:
         await self._check_egress(base_url, allow_local)
         request = self._client.build_request(
             "GET",
-            _join_url(base_url, path),
+            join_profile_path(base_url, path),
             headers=self._get_headers(secret, extra_headers),
             timeout=httpx.Timeout(20.0, connect=10.0),
         )
@@ -804,27 +826,29 @@ class OpenAICompatAdapter:
         data, _ = await self._get_json(
             path, secret=secret, base_url=base_url, extra_headers=extra_headers, allow_local=allow_local
         )
-        items = data.get("data") if isinstance(data, dict) else data
+        quirks = self.profile.quirks
+        items = data.get(quirks.models_list_field) if isinstance(data, dict) else data
         if not isinstance(items, list):
             raise UpstreamError(
                 ErrorClass.MALFORMED_RESPONSE, safe_message="models response has no data list"
             )
         out: list[UpstreamModelInfo] = []
-        prefix = self.profile.quirks.model_prefix
+        id_field = quirks.models_id_field
         for item in items:
-            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            if not isinstance(item, dict) or not isinstance(item.get(id_field), str):
                 continue
-            mid = item["id"]
-            if prefix and mid.startswith(prefix):
-                mid = mid[len(prefix) :]
-            ctx = item.get("context_length") or item.get("context_window")
+            mid = quirks.listed_model_id(item[id_field])
+            ctx = (
+                item.get("context_length") or item.get("context_window") or _property(item, "context_window")
+            )
             params = item.get("supported_parameters")
             pricing = item.get("pricing")
+            name = item.get("name") if id_field != "name" else None
             out.append(
                 UpstreamModelInfo(
                     id=mid,
                     owned_by=item.get("owned_by") if isinstance(item.get("owned_by"), str) else None,
-                    display_name=item.get("name") if isinstance(item.get("name"), str) else None,
+                    display_name=name if isinstance(name, str) else None,
                     context_window=int(ctx) if isinstance(ctx, int | float) else None,
                     supported_parameters=tuple(str(p) for p in params) if isinstance(params, list) else None,
                     pricing_raw=pricing if isinstance(pricing, dict) else None,

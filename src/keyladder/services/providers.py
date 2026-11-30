@@ -39,6 +39,8 @@ class ProfileInfo:
     is_local: bool
     base_url_overridable: bool = False
     auth_kind: str = "bearer"
+    #: placeholders in ``base_url`` (e.g. ``account_id`` for Cloudflare), filled from ``settings.<name>``.
+    base_url_variables: tuple[str, ...] = ()
 
 
 def _attr(obj: Any, *names: str) -> Any:
@@ -79,21 +81,64 @@ def load_profiles() -> list[ProfileInfo]:
                 is_local=bool(_attr(profile, "is_local")),
                 base_url_overridable=bool(_attr(profile, "base_url_overridable")),
                 auth_kind=str(_attr(_attr(profile, "auth"), "kind") or "bearer"),
+                base_url_variables=tuple(str(v) for v in (_attr(profile, "base_url_variables") or ())),
             )
         )
     return out
 
 
+def base_url_variable_values(
+    variables: tuple[str, ...], settings: Mapping[str, Any] | None
+) -> tuple[dict[str, str], tuple[str, ...]]:
+    """Values for a profile's ``base_url_variables`` from the provider settings (``settings.<name>``).
+
+    Returns ``(values, missing)``: ``missing`` lists every variable that is unset or whose stored value
+    fails the :func:`keyladder.catalog.egress.render_base_url` rule (a provider with any missing variable
+    is never dispatched to)."""
+    from keyladder.catalog.egress import valid_variable_value
+
+    values: dict[str, str] = {}
+    missing: list[str] = []
+    for name in variables:
+        value = (settings or {}).get(name)
+        if valid_variable_value(value):
+            values[name] = str(value)
+        else:
+            missing.append(name)
+    return values, tuple(missing)
+
+
+def missing_base_url_variables(profile: ProfileInfo | None, row: ProviderConfig | None) -> tuple[str, ...]:
+    if profile is None or not profile.base_url_variables or (row is not None and row.is_custom):
+        return ()
+    return base_url_variable_values(profile.base_url_variables, row.settings if row is not None else None)[1]
+
+
 def effective_base_url(profile: ProfileInfo | None, row: ProviderConfig | None) -> str | None:
     """The URL requests for this provider are sent to: a custom row's ``base_url``, a validated
-    ``settings.base_url`` override on an overridable built-in profile, or the profile's own URL."""
+    ``settings.base_url`` override on an overridable built-in profile, or the profile's own URL with its
+    ``base_url_variables`` filled from the settings. ``None`` when there is no usable URL (a required
+    variable is missing): such a provider is never dispatched to."""
+    from keyladder.catalog.egress import EgressError, render_base_url
+
     if profile is None:
         return row.base_url if row is not None and row.is_custom else None
     if row is not None and row.is_custom:
-        return profile.base_url  # a custom row on a built-in slug is an ignored anomaly (review F2)
+        # a custom row on a built-in slug is an ignored anomaly (review F2); it supplies no variables
+        return None if profile.base_url_variables else profile.base_url
     override = (row.settings or {}).get("base_url") if row is not None else None
     if profile.base_url_overridable and isinstance(override, str) and override:
         return override.rstrip("/")
+    if profile.base_url and profile.base_url_variables:
+        values, missing = base_url_variable_values(
+            profile.base_url_variables, row.settings if row is not None else None
+        )
+        if missing:
+            return None
+        try:
+            return render_base_url(profile.base_url, values)
+        except EgressError:
+            return None
     return profile.base_url
 
 
@@ -290,6 +335,8 @@ def _validated_settings(
     profiles marked ``base_url_overridable`` (ollama, custom_openai, mock) and goes through the same
     validator as custom endpoints, with the profile's own ``is_local`` (review N4)."""
     out = dict(settings)
+    if profile is not None and not is_custom:
+        _validate_variables(out, profile)
     if "base_url" not in out:
         return out
     override = out["base_url"]
@@ -311,6 +358,30 @@ def _validated_settings(
     except UnsafeBaseURLError as exc:
         raise ProviderConfigError("invalid", f"settings.base_url: {exc}", "settings.base_url") from exc
     return out
+
+
+def _validate_variables(out: dict[str, Any], profile: ProfileInfo) -> None:
+    """``settings.<variable>`` for the profile's ``base_url_variables`` (e.g. Cloudflare's ``account_id``):
+    the :func:`keyladder.catalog.egress.render_base_url` rule, so a value can never change the host or add
+    path segments. An empty value or ``null`` unsets it. Other settings keys stay free-form, as before."""
+    from keyladder.catalog.egress import valid_variable_value
+
+    for name in profile.base_url_variables:
+        if name not in out:
+            continue
+        value = out[name]
+        if value is None or (isinstance(value, str) and not value.strip()):
+            out.pop(name)
+            continue
+        if isinstance(value, str):
+            value = value.strip()
+        if not valid_variable_value(value):
+            raise ProviderConfigError(
+                "invalid",
+                f"settings.{name} must be 1-64 characters of letters, digits, '_' or '-'",
+                f"settings.{name}",
+            )
+        out[name] = value
 
 
 async def custom_base_url_for(db: AsyncSession, slug: str) -> str | None:

@@ -2967,6 +2967,11 @@ export interface components {
             /** Base Url */
             base_url: string | null;
             /**
+             * Base Url Variables
+             * @description placeholders in the profile's base_url, set as settings.<name> (e.g. account_id)
+             */
+            base_url_variables?: string[];
+            /**
              * Configured
              * @description true when an owner override row exists
              */
@@ -2979,13 +2984,18 @@ export interface components {
             docs_url: string | null;
             /**
              * Effective Base Url
-             * @description where requests are actually sent (profile URL or a validated override)
+             * @description where requests are actually sent (profile URL, rendered template or a validated override); null while a required base URL variable is missing
              */
             effective_base_url?: string | null;
             /** Enabled */
             enabled: boolean;
             /** Is Local */
             is_local: boolean;
+            /**
+             * Missing Variables
+             * @description base_url_variables that are unset or invalid: the provider is not dispatched to
+             */
+            missing_variables?: string[];
             /** Settings */
             settings: {
                 [key: string]: unknown;

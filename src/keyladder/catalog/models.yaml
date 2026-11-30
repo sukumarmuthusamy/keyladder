@@ -1,20 +1,32 @@
 # Keyladder bundled model seed.
 #
-# HONESTY NOTE (2026-11-26): provider documentation was not reachable when this file was written.
-# * Capability states are at most `documented` (meaning: documented by the provider as far as we know on
-#   the checked date). `verified` is NEVER set here; it is only recorded by capability probes.
+# HONESTY NOTE (2026-11-26, refreshed 2026-11-30):
+# * 2026-11-30 refresh: gemini, groq, nvidia, openrouter, huggingface and cloudflare were compared with the
+#   owner's live GET /models listings (Cloudflare: the account's model search) captured that day; cerebras
+#   from its model overview only. Official doc hosts were not directly reachable, so doc facts are still
+#   second-hand summaries of official pages. Other providers were last checked on 2026-11-26.
+# * Capability states are at most `documented` (meaning: documented by the provider, or reported by the
+#   provider's own model listing, as far as we know on the checked date), with one exception: `verified`
+#   appears only on models with a `live_probe` date, and only for capabilities that a `keyladder live-check`
+#   probe verified during the owner-authorized live validation on that date (confirmed by gateway
+#   requests; see docs/live-validation-results.md). The loader refuses `verified` without that date.
+#   Synced rows record such states with source `catalog:live_probe` and that date. A probe is one call on
+#   one day: providers change models, so live-check again before relying on it.
 # * Missing capabilities default to `unknown`. Unknown is better than wrong.
 # * Model ids, context windows and lifecycles can be stale: confirm with the provider's live model list
 #   (Keyladder's credential check / model discovery does this) before relying on them.
+# * Models that disappeared upstream are kept with `lifecycle: retired` (not deleted) so rows already in the
+#   database stop routing; live-check does not report retired models as missing.
 # * pricing is null unless we are confident; reported-but-unconfirmed prices are kept in `notes`.
 #   Paid routing requires known pricing, so null pricing fails closed (paid traffic denied) until the
 #   owner enters a price.
 # * free_tier: true = provider documents a no-cost tier for this model; false = paid only;
 #   null = unknown/credits-only (treated as paid by routing).
-# * `source`: search_summary = second-hand summary of an official page (2026-11-26);
+# * `source`: search_summary = second-hand summary of an official page (2026-11-26 / 2026-11-30);
+#   provider_api = the provider's own model listing (GET /models metadata) on the checked date;
 #   prior_knowledge = stable facts known before 2026, not re-checked; synthetic = Keyladder mock.
-catalog_version: "2026.11.26.1"
-checked_date: "2026-11-26"
+catalog_version: "2026.11.30.2"
+checked_date: "2026-11-30"
 models:
   # ---------------------------------------------------------------- OpenAI
   - provider: openai
@@ -90,6 +102,9 @@ models:
     notes: "Reported price $4/$20 per MTok, sources conflict ($8/$40 fast mode); not confirmed."
 
   # ---------------------------------------------------------------- Gemini (OpenAI-compatible endpoint)
+  # Ids confirmed in the live GET /models (2026-11-30), which lists them with a "models/" prefix
+  # (stripped via the profile's model_id_prefix quirk). Preview, TTS, image, live, audio, robotics, agent
+  # and "-latest" alias models are deliberately not seeded (discovery can add them).
   - provider: gemini
     model_id: gemini-2.5-flash
     display_name: Gemini 2.5 Flash
@@ -98,9 +113,14 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: documented, vision: documented, reasoning: documented, embeddings: unsupported}
     pricing: null
     free_tier: true
-    lifecycle: unknown
+    lifecycle: deprecated
     source: prior_knowledge
-    notes: "Free-tier limits are per Google Cloud project and per model. May have been superseded by newer Gemini models; confirm with GET /models."
+    notes: >-
+      Live 2026-11-30: 404 "no longer available to new users" on two keys of separate Google accounts (new
+      projects cannot use it). Still listed upstream on 2026-11-30. The deprecations page has shown both a
+      2026-10-16 shutdown date (replacement gemini-3.5-flash) and "no shutdown date announced"; developers
+      reported temporary 404s (search summary, 2026-11-30). Free-tier limits are per Google Cloud project and
+      per model.
   - provider: gemini
     model_id: gemini-2.5-flash-lite
     display_name: Gemini 2.5 Flash-Lite
@@ -109,9 +129,12 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: documented, vision: documented, reasoning: unknown, embeddings: unsupported}
     pricing: null
     free_tier: true
-    lifecycle: unknown
+    lifecycle: deprecated
     source: prior_knowledge
-    notes: ""
+    notes: >-
+      Live 2026-11-30: 404 "no longer available to new users" on two keys of separate Google accounts (new
+      projects cannot use it). Still listed upstream on 2026-11-30; Gemini API deprecations page shows no
+      shutdown date (Vertex AI lists 2026-10-20 retirement).
   - provider: gemini
     model_id: gemini-2.5-pro
     display_name: Gemini 2.5 Pro
@@ -120,11 +143,162 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: documented, vision: documented, reasoning: documented, embeddings: unsupported}
     pricing: null
     free_tier: null
-    lifecycle: unknown
+    lifecycle: deprecated
     source: prior_knowledge
-    notes: "Free-tier availability for Pro has changed over time; unknown."
+    notes: >-
+      Live 2026-11-30: 404 "no longer available to new users" on two keys of separate Google accounts (new
+      projects cannot use it). Still listed upstream on 2026-11-30, but developers report "no longer available
+      to new users" for new projects and the deprecations page has shown conflicting shutdown dates. Free-tier
+      availability for Pro has changed over time; unknown.
+  - provider: gemini
+    model_id: gemini-3.8-flash
+    display_name: Gemini 3.8 Flash
+    context_window: 1048576
+    max_output_tokens: 65536
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: search_summary
+    notes: >-
+      Live 2026-11-30: 503 "high demand" (transient); states unchanged. Stable/GA (model page, Sept 2026);
+      1,048,576 in / 65,536 out; function calling and adjustable thinking levels documented. Pricing page
+      snippet shows the Standard free tier as free of charge (Flex has no free tier); reported paid price
+      $0.75 in per MTok until 2026-12-31, $1.50 from 2027-01-01 (not confirmed). Structured outputs and image
+      input not confirmed. Free-tier limits are per project.
+  - provider: gemini
+    model_id: gemini-3.5-flash-lite
+    display_name: Gemini 3.5 Flash-Lite
+    context_window: 1048576
+    max_output_tokens: 65536
+    capabilities: {chat: verified, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: documented, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: search_summary
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat answered on two free-tier keys of separate Google accounts without billing, so the
+      free tier is real. Stable (model page, July 2026; released 2026-07-21). Text/image/video/audio/PDF in,
+      text out; function calling, structured outputs and thinking documented. Free-tier availability could not
+      be confirmed from the pricing page (reported paid price $0.30/$2.50 per MTok, third party).
+  - provider: gemini
+    model_id: gemini-3.5-flash
+    display_name: Gemini 3.5 Flash
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: verified, streaming: unknown, tools: unknown, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    live_probe: "2026-11-30"
+    notes: >-
+      Listed in the live GET /models (2026-11-30). Live 2026-11-30: chat answered on two free-tier keys of
+      separate Google accounts without billing. Context window and other capabilities not confirmed.
+  - provider: gemini
+    model_id: gemini-3.1-flash-lite
+    display_name: Gemini 3.1 Flash-Lite
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: verified, streaming: unknown, tools: unknown, tool_choice: unknown, parallel_tools: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    live_probe: "2026-11-30"
+    notes: >-
+      Listed in the live GET /models (2026-11-30). Live 2026-11-30: chat answered on two free-tier keys of
+      separate Google accounts without billing. Context window and other capabilities not confirmed.
+  - provider: gemini
+    model_id: gemma-4-31b-it
+    display_name: Gemma 4 31B IT (Gemini API)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: unknown, tools: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: search_summary
+    notes: >-
+      Live 2026-11-30: 503 "high demand" (transient); states unchanged. Listed in "Run Gemma with the Gemini
+      API" (ai.google.dev) and in the live listing (2026-11-30). Gemma 3 was free of charge with no paid tier;
+      Gemma 4 pricing not confirmed. Gemma 4 function calling is documented for the model, not confirmed
+      through the OpenAI-compatible endpoint.
+  - provider: gemini
+    model_id: gemma-4-26b-a4b-it
+    display_name: Gemma 4 26B A4B IT (Gemini API)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: unknown, tools: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: search_summary
+    notes: "As gemma-4-31b-it (MoE, ~4B active parameters)."
+  - provider: gemini
+    model_id: gemini-embedding-001
+    display_name: Gemini Embedding 001
+    context_window: 2048
+    max_output_tokens: null
+    capabilities: {chat: unsupported, streaming: unsupported, tools: unsupported, embeddings: documented}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: prior_knowledge
+    notes: >-
+      Listed upstream on 2026-11-30. Served by the OpenAI-compatible /embeddings endpoint (prior knowledge
+      of the OpenAI compatibility page). Free tier as of 2025 pricing; not re-checked. gemini-embedding-2
+      is also listed but not seeded.
+
 
   # ---------------------------------------------------------------- Groq
+  # Ids, context windows and max output from the live GET /models (2026-11-30); capabilities from
+  # console.groq.com docs (search summary, 2026-11-30): every Groq model supports tool use.
+  - provider: groq
+    model_id: openai/gpt-oss-120b
+    display_name: gpt-oss-120b (Groq)
+    context_window: 131072
+    max_output_tokens: 65536
+    capabilities: {chat: verified, streaming: verified, tools: verified, tool_choice: unknown, parallel_tools: unknown, json_object: verified, json_schema: verified, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: search_summary
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat, streaming, tools, json_object and json_schema verified by probe. Groq's
+      recommended replacement for llama-3.3-70b-versatile. Structured outputs listed for this model; reasoning
+      on the model card. Free plan limits per organization and model (third party reports 30 RPM, 1K RPD, 8K
+      TPM, 200K TPD).
+  - provider: groq
+    model_id: openai/gpt-oss-20b
+    display_name: gpt-oss-20b (Groq)
+    context_window: 131072
+    max_output_tokens: 65536
+    capabilities: {chat: verified, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: search_summary
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat verified by probe. Groq's recommended replacement for llama-3.1-8b-instant. Free
+      plan limits per organization and model.
+  - provider: groq
+    model_id: qwen/qwen3.8-27b
+    display_name: Qwen3.8 27B (Groq)
+    context_window: 131072
+    max_output_tokens: 16384
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: documented, vision: unknown, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: preview
+    source: search_summary
+    notes: >-
+      Preview model (may be discontinued at short notice). Model card: compact multimodal model with
+      thinking and instruct modes; image input not confirmed for the API. Reported preview price
+      $0.80/$4.00 per MTok (third party).
   - provider: groq
     model_id: llama-3.3-70b-versatile
     display_name: Llama 3.3 70B Versatile (Groq)
@@ -133,9 +307,11 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unsupported, reasoning: unsupported, embeddings: unsupported}
     pricing: null
     free_tier: true
-    lifecycle: unknown
-    source: prior_knowledge
-    notes: ""
+    lifecycle: retired
+    source: search_summary
+    notes: >-
+      Live 2026-11-30: chat returned 404 "does not exist". Retired 2026-08-16 (Groq deprecations page); absent
+      from GET /models on 2026-11-30. Kept so existing rows stop routing. Use openai/gpt-oss-120b.
   - provider: groq
     model_id: llama-3.1-8b-instant
     display_name: Llama 3.1 8B Instant (Groq)
@@ -144,11 +320,13 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unsupported, reasoning: unsupported, embeddings: unsupported}
     pricing: null
     free_tier: true
-    lifecycle: unknown
-    source: prior_knowledge
-    notes: ""
+    lifecycle: retired
+    source: search_summary
+    notes: "Retired 2026-08-16 (Groq deprecations page); absent from GET /models on 2026-11-30. Kept so existing rows stop routing. Use openai/gpt-oss-20b."
 
-  # ---------------------------------------------------------------- Cerebras (from research seed)
+  # ---------------------------------------------------------------- Cerebras
+  # Not listed live (key problem on 2026-11-30). Ids from the official model overview (search summary,
+  # 2026-11-30): the shared API serves gpt-oss-120b and qwen-3.8-27b. No free tier since 2026-07-21.
   - provider: cerebras
     model_id: gpt-oss-120b
     display_name: gpt-oss-120b (Cerebras)
@@ -157,9 +335,9 @@ models:
     capabilities: {chat: documented, streaming: unknown, tools: unknown, reasoning: documented, embeddings: unsupported}
     pricing: null
     free_tier: false
-    lifecycle: active
+    lifecycle: unknown
     source: search_summary
-    notes: "Context limit quoted is the free-tier/credit limit from the model overview page."
+    notes: "Model overview lists 65k (trial) / 131k (paid) context; the lower figure is kept. Not confirmed with a live listing."
   - provider: cerebras
     model_id: qwen-3.8-27b
     display_name: Qwen 3.8 27B (Cerebras)
@@ -168,9 +346,9 @@ models:
     capabilities: {chat: documented, streaming: unknown, tools: unknown, embeddings: unsupported}
     pricing: null
     free_tier: false
-    lifecycle: active
+    lifecycle: unknown
     source: search_summary
-    notes: ""
+    notes: "Model overview lists 64k (trial) / 128k (paid) context; the lower figure is kept. Not confirmed with a live listing."
 
   # ---------------------------------------------------------------- Mistral
   - provider: mistral
@@ -197,6 +375,138 @@ models:
     notes: ""
 
   # ---------------------------------------------------------------- OpenRouter
+  # The ':free' models of the live GET /models (2026-11-30; 10 listed). Capabilities come from each
+  # model's supported_parameters (tools, tool_choice, response_format -> json_object, structured_outputs
+  # -> json_schema, reasoning) and architecture.input_modalities (image -> vision; text-only ->
+  # unsupported). Streaming is supported for every OpenRouter model (docs). ':free' variants come and go.
+  - provider: openrouter
+    model_id: "nvidia/nemotron-3-ultra-550b-a55b:free"
+    display_name: "NVIDIA: Nemotron 3 Ultra (free, OpenRouter)"
+    context_window: 1000000
+    max_output_tokens: 65536
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30)."
+  - provider: openrouter
+    model_id: "google/gemma-4-31b-it:free"
+    display_name: "Google: Gemma 4 31B (free, OpenRouter)"
+    context_window: 262144
+    max_output_tokens: 32768
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: >-
+      Live 2026-11-30: rate limited upstream (429 "Provider returned error"); capabilities not probed. Free
+      ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET
+      /models (2026-11-30). Also accepts video input.
+  - provider: openrouter
+    model_id: "nvidia/nemotron-3.5-super-vl:free"
+    display_name: "NVIDIA: Nemotron 3.5 Super VL (free, OpenRouter)"
+    context_window: 1000000
+    max_output_tokens: 131072
+    capabilities: {chat: verified, streaming: verified, tools: verified, tool_choice: documented, parallel_tools: unknown, json_object: verified, json_schema: verified, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat, streaming, tools, json_object and json_schema verified by probe; the response
+      reported cost 0. Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and
+      input_modalities of GET /models (2026-11-30). Also accepts video input.
+  - provider: openrouter
+    model_id: "google/gemma-4-26b-a4b-it:free"
+    display_name: "Google: Gemma 4 26B A4B (free, OpenRouter)"
+    context_window: 262144
+    max_output_tokens: 32768
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30). Also accepts video input."
+  - provider: openrouter
+    model_id: "nvidia/nemotron-3.5-lightning:free"
+    display_name: "NVIDIA: Nemotron 3.5 Lightning (free, OpenRouter)"
+    context_window: 1000000
+    max_output_tokens: 65536
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30)."
+  - provider: openrouter
+    model_id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+    display_name: "NVIDIA: Nemotron 3 Nano Omni (free, OpenRouter)"
+    context_window: 256000
+    max_output_tokens: 65536
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: unknown, json_schema: unknown, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30). Also accepts audio/video input."
+  - provider: openrouter
+    model_id: "particle-ai/particle-1:free"
+    display_name: "Particle AI: Particle-1 (free, OpenRouter)"
+    context_window: 1048576
+    max_output_tokens: 943718
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: documented, json_schema: documented, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30)."
+  - provider: openrouter
+    model_id: "recursive/flint-v1.0:free"
+    display_name: "Recursive: Flint (free, OpenRouter)"
+    context_window: 262144
+    max_output_tokens: 235929
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30)."
+  - provider: openrouter
+    model_id: "baidu/ernie-5.5-flash-preview:free"
+    display_name: "Baidu: ERNIE-5.5-Flash-Preview (free, OpenRouter)"
+    context_window: 1024000
+    max_output_tokens: 921600
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: documented, json_schema: documented, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: preview
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30)."
+  - provider: openrouter
+    model_id: "liquid/lfm-3-1.7b:free"
+    display_name: "LiquidAI: LFM3-1.7B (free, OpenRouter)"
+    context_window: 262144
+    max_output_tokens: 8192
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: documented, json_schema: documented, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Free ':free' variant (listed price 0/0). Capabilities from supported_parameters and input_modalities of GET /models (2026-11-30)."
+  - provider: openrouter
+    model_id: openai/gpt-4o-mini
+    display_name: GPT-4o mini (via OpenRouter)
+    context_window: 128000
+    max_output_tokens: 16384
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: documented, parallel_tools: unknown, json_object: documented, json_schema: documented, vision: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: provider_api
+    notes: "Paid. Capabilities and limits from GET /models (2026-11-30)."
   - provider: openrouter
     model_id: meta-llama/llama-3.3-70b-instruct:free
     display_name: Llama 3.3 70B Instruct (free, OpenRouter)
@@ -205,22 +515,133 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, embeddings: unsupported}
     pricing: null
     free_tier: true
-    lifecycle: unknown
-    source: prior_knowledge
-    notes: "':free' variants come and go; confirm with GET /models (supported_parameters shows tool support)."
-  - provider: openrouter
-    model_id: openai/gpt-4o-mini
-    display_name: GPT-4o mini (via OpenRouter)
-    context_window: 128000
-    max_output_tokens: null
-    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, parallel_tools: unknown, json_object: documented, json_schema: unknown, vision: documented, embeddings: unsupported}
-    pricing: null
-    free_tier: false
-    lifecycle: unknown
-    source: prior_knowledge
-    notes: ""
+    lifecycle: retired
+    source: provider_api
+    notes: "Absent from GET /models on 2026-11-30 (the paid meta-llama/llama-3.3-70b-instruct remains). Kept so existing rows stop routing."
+
 
   # ---------------------------------------------------------------- NVIDIA
+  # Main chat LLMs of the live GET /models (2026-11-30; the listing has no capability or context data).
+  # Guard, embedding, retrieval, translation, code-completion and video models are not seeded.
+  - provider: nvidia
+    model_id: moonshotai/kimi-k3.1-pro
+    display_name: Kimi K3.1 Pro (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published)."
+  - provider: nvidia
+    model_id: mistralai/mistral-large-4-1t-a52b
+    display_name: Mistral Large 4 (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published)."
+  - provider: nvidia
+    model_id: minimaxai/minimax-m3.1-flash
+    display_name: MiniMax M3.1 Flash (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: verified, streaming: verified, tools: verified, tool_choice: unknown, json_object: verified, json_schema: verified, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat, streaming, tools, json_object and json_schema verified by probe. Listed in GET
+      /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published).
+  - provider: nvidia
+    model_id: z-ai/glm-5.3-flash
+    display_name: GLM 5.3 Flash (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published)."
+  - provider: nvidia
+    model_id: nvidia/nemotron-3-ultra-550b-a55b
+    display_name: Nemotron 3 Ultra 550B A55B (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published)."
+  - provider: nvidia
+    model_id: nvidia/nemotron-3.5-super-vl-120b-a12b
+    display_name: Nemotron 3.5 Super VL 120B A12B (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published). Vision-language model by name; image input not confirmed for this endpoint."
+  - provider: nvidia
+    model_id: nvidia/nemotron-3.5-lightning-30b-a3b
+    display_name: Nemotron 3.5 Lightning 30B A3B (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: verified, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat verified by probe. Listed in GET /models on 2026-11-30. Free trial use on
+      build.nvidia.com (per-model limits, not published).
+  - provider: nvidia
+    model_id: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+    display_name: Nemotron 3 Nano Omni 30B A3B Reasoning (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published). Omni (multimodal) reasoning model by name; not confirmed for this endpoint."
+  - provider: nvidia
+    model_id: google/gemma-3-12b-it
+    display_name: Gemma 3 12B IT (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: unknown
+    source: provider_api
+    notes: >-
+      Live 2026-11-30: listed in GET /models, but chat returned HTTP 404; treat as unavailable until a probe
+      succeeds. Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not
+      published).
+  - provider: nvidia
+    model_id: stepfun-ai/step-5-preview
+    display_name: Step 5 Preview (NVIDIA)
+    context_window: null
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: unknown, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unknown, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: preview
+    source: provider_api
+    notes: "Listed in GET /models on 2026-11-30. Free trial use on build.nvidia.com (per-model limits, not published)."
   - provider: nvidia
     model_id: meta/llama-3.3-70b-instruct
     display_name: Llama 3.3 70B Instruct (NVIDIA)
@@ -229,9 +650,9 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, embeddings: unsupported}
     pricing: null
     free_tier: true
-    lifecycle: unknown
-    source: prior_knowledge
-    notes: "Free hosted endpoint for prototyping (third-party reports ~40 RPM)."
+    lifecycle: retired
+    source: provider_api
+    notes: "Absent from GET /models on 2026-11-30. Kept so existing rows stop routing."
 
   # ---------------------------------------------------------------- DeepSeek (from research seed)
   - provider: deepseek
@@ -284,16 +705,85 @@ models:
     notes: "Trial keys only (1,000 calls/month); not for production use."
 
   # ---------------------------------------------------------------- Hugging Face router
+  # From the live GET /models (2026-11-30). The router picks a serving provider, so tools = documented
+  # only when every live provider reports supports_tools; context_window is the smallest live provider
+  # context. No provider is is_free: free accounts only get ~$0.10/month credit, so free_tier stays null.
   - provider: huggingface
     model_id: openai/gpt-oss-120b
     display_name: gpt-oss-120b (HF router, auto provider)
-    context_window: null
+    context_window: 128000
     max_output_tokens: null
-    capabilities: {chat: documented, streaming: documented, tools: unknown, embeddings: unsupported}
+    capabilities: {chat: documented, streaming: documented, tools: unknown, json_schema: unknown, vision: unsupported, embeddings: unsupported}
     pricing: null
     free_tier: null
-    lifecycle: unknown
-    source: search_summary
+    lifecycle: active
+    source: provider_api
+    notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits. Tools supported by some serving providers only."
+  - provider: huggingface
+    model_id: openai/gpt-oss-20b
+    display_name: gpt-oss-20b (HF router, auto provider)
+    context_window: 131072
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, json_schema: unknown, vision: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: provider_api
+    notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits."
+  - provider: huggingface
+    model_id: Qwen/Qwen3.8-27B
+    display_name: Qwen3.8 27B (HF router, auto provider)
+    context_window: 65536
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, json_schema: unknown, vision: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: provider_api
+    notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits."
+  - provider: huggingface
+    model_id: zai-org/GLM-5.3
+    display_name: GLM-5.3 (HF router, auto provider)
+    context_window: 262144
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, json_schema: unknown, vision: unsupported, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: provider_api
+    notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits."
+  - provider: huggingface
+    model_id: moonshotai/Kimi-K3.1-Pro
+    display_name: Kimi K3.1 Pro (HF router, auto provider)
+    context_window: 600000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, json_schema: unknown, vision: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: provider_api
+    notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits."
+  - provider: huggingface
+    model_id: deepseek-ai/DeepSeek-V4.1-Flash
+    display_name: DeepSeek V4.1 Flash (HF router, auto provider)
+    context_window: 262144
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, json_schema: unknown, vision: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: provider_api
+    notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits."
+  - provider: huggingface
+    model_id: google/gemma-4-31B-it
+    display_name: Gemma 4 31B IT (HF router, auto provider)
+    context_window: 131072
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, json_schema: unknown, vision: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: null
+    lifecycle: active
+    source: provider_api
     notes: "Append ':<provider>' to pick a serving provider. Billed against HF credits."
 
   # ---------------------------------------------------------------- SambaNova
@@ -310,6 +800,116 @@ models:
     notes: ""
 
   # ---------------------------------------------------------------- Cloudflare Workers AI
+  # From the live model search (GET /accounts/{id}/ai/models/search?task=Text Generation, 2026-11-30):
+  # properties function_calling -> tools, vision, reasoning, context_window (absent -> unknown /
+  # unsupported for vision). The 10,000 neurons/day free allocation covers every model not marked
+  # require_workers_paid; on the free plan requests fail rather than bill when it runs out.
+  - provider: cloudflare
+    model_id: "@cf/openai/gpt-oss-120b"
+    display_name: gpt-oss-120b (Workers AI)
+    context_window: 128000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in the model search on 2026-11-30. Listed price $0.35/$0.75 per MTok above the free allocation."
+  - provider: cloudflare
+    model_id: "@cf/openai/gpt-oss-20b"
+    display_name: gpt-oss-20b (Workers AI)
+    context_window: 128000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in the model search on 2026-11-30. Listed price $0.20/$0.30 per MTok above the free allocation."
+  - provider: cloudflare
+    model_id: "@cf/qwen/qwen3.8-27b"
+    display_name: Qwen3.8 27B (Workers AI)
+    context_window: 262144
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in the model search on 2026-11-30. Listed price $0.45/$3.20 per MTok above the free allocation; its reasoning_effort property reports supports_max_tokens false (unclear effect)."
+  - provider: cloudflare
+    model_id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    display_name: Llama 3.3 70B Instruct FP8 fast (Workers AI)
+    context_window: 24000
+    max_output_tokens: null
+    capabilities: {chat: verified, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat verified by probe. Listed in the model search on 2026-11-30. Listed price
+      $0.293/$2.253 per MTok above the free allocation.
+  - provider: cloudflare
+    model_id: "@cf/google/gemma-4-26b-a4b-it"
+    display_name: Gemma 4 26B A4B IT (Workers AI)
+    context_window: 256000
+    max_output_tokens: null
+    capabilities: {chat: verified, streaming: verified, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    live_probe: "2026-11-30"
+    notes: >-
+      Live 2026-11-30: chat and streaming verified; tools and JSON were inconclusive under the old 16/32-token
+      probe budget (reasoning model). Listed in the model search on 2026-11-30. Listed price $0.10/$0.30 per
+      MTok above the free allocation.
+  - provider: cloudflare
+    model_id: "@cf/meta/llama-4-scout-17b-16e-instruct"
+    display_name: Llama 4 Scout 17B 16E Instruct (Workers AI)
+    context_window: 131000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: documented, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in the model search on 2026-11-30. Listed price $0.27/$0.85 per MTok above the free allocation."
+  - provider: cloudflare
+    model_id: "@cf/mistralai/mistral-small-3.1-24b-instruct"
+    display_name: Mistral Small 3.1 24B Instruct (Workers AI)
+    context_window: 128000
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: documented, reasoning: unknown, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in the model search on 2026-11-30. Listed price $0.351/$0.555 per MTok above the free allocation."
+  - provider: cloudflare
+    model_id: "@cf/zai-org/glm-4.7-flash"
+    display_name: GLM-4.7 Flash (Workers AI)
+    context_window: 131072
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: unsupported, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: true
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in the model search on 2026-11-30. Listed price $0.0605/$0.40 per MTok above the free allocation."
+  - provider: cloudflare
+    model_id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017"
+    display_name: DeepSeek V4.1 Flash 1017 (Workers AI)
+    context_window: 1048576
+    max_output_tokens: null
+    capabilities: {chat: documented, streaming: documented, tools: documented, tool_choice: unknown, json_object: unknown, json_schema: unknown, vision: documented, reasoning: documented, embeddings: unsupported}
+    pricing: null
+    free_tier: false
+    lifecycle: active
+    source: provider_api
+    notes: "Listed in the model search on 2026-11-30. Marked require_workers_paid in the model search, so not usable on the free plan: free_tier false. Listed price $0.30/$1.20 per MTok."
   - provider: cloudflare
     model_id: "@cf/meta/llama-3.1-8b-instruct"
     display_name: Llama 3.1 8B Instruct (Workers AI)
@@ -318,9 +918,9 @@ models:
     capabilities: {chat: documented, streaming: documented, tools: unknown, embeddings: unsupported}
     pricing: null
     free_tier: true
-    lifecycle: unknown
-    source: prior_knowledge
-    notes: "Counts against the 10,000 neurons/day free allocation."
+    lifecycle: retired
+    source: provider_api
+    notes: "Absent from the Text Generation model search on 2026-11-30 (Workers AI retired many older models in 2026). Kept so existing rows stop routing."
 
   # ---------------------------------------------------------------- Mock upstream (synthetic)
   - {provider: mock, model_id: mock-text, display_name: "Mock: text", context_window: 32768, max_output_tokens: 4096, capabilities: {chat: documented, streaming: documented, tools: unsupported, tool_choice: unsupported, parallel_tools: unsupported, json_object: unsupported, json_schema: unsupported, vision: documented, reasoning: unsupported, embeddings: unsupported}, pricing: {input_usd_per_mtok: 0, output_usd_per_mtok: 0}, free_tier: true, lifecycle: active, quality_tier: 1, source: synthetic, notes: "Echo-style text replies."}

@@ -30,6 +30,7 @@ from keyladder.security.server_lock import server_running
 from keyladder.services import owner as owner_svc
 from keyladder.services.audit import CLI
 from keyladder.services.backup import BackupError, create_backup, read_backup, restore_backup
+from keyladder.services.catalog_sync import sync_catalog
 from keyladder.services.config_io import (
     ApplyResult,
     apply_document,
@@ -198,6 +199,9 @@ def apply(
         async with runtime_scope(settings) as rt, rt.sessionmaker() as db:
             try:
                 async with write_tx(db):
+                    # The server syncs the bundled catalog at startup; do the same here, so a document can
+                    # name catalog models even before the server has run once (rolled back on --dry-run).
+                    await sync_catalog(db, clock=rt.clock)
                     result = await apply_document(
                         db,
                         doc,

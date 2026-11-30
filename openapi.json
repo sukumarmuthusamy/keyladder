@@ -5239,6 +5239,14 @@
             ],
             "title": "Base Url"
           },
+          "base_url_variables": {
+            "description": "placeholders in the profile's base_url, set as settings.<name> (e.g. account_id)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Base Url Variables",
+            "type": "array"
+          },
           "configured": {
             "description": "true when an owner override row exists",
             "title": "Configured",
@@ -5272,7 +5280,7 @@
                 "type": "null"
               }
             ],
-            "description": "where requests are actually sent (profile URL or a validated override)",
+            "description": "where requests are actually sent (profile URL, rendered template or a validated override); null while a required base URL variable is missing",
             "title": "Effective Base Url"
           },
           "enabled": {
@@ -5282,6 +5290,14 @@
           "is_local": {
             "title": "Is Local",
             "type": "boolean"
+          },
+          "missing_variables": {
+            "description": "base_url_variables that are unset or invalid: the provider is not dispatched to",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Variables",
+            "type": "array"
           },
           "settings": {
             "additionalProperties": true,

@@ -184,7 +184,7 @@ class TestPlan:
         assert await env.chat_calls() == []
         lines = render_plan(report)
         assert lines[-1].startswith(f"total: {len(report.plan)} call(s)")
-        assert all(p.max_output_tokens <= 32 for p in report.plan)
+        assert all(p.max_output_tokens <= 256 for p in report.plan)
         assert {p.probe for p in report.plan if p.model == "mock-text"} == {
             "chat",
             "streaming",
@@ -260,7 +260,7 @@ class TestExecution:
         assert caps["tools"]["state"] == "verified" and caps["tools"]["source"] == "live_probe"
         assert env.sleeps and all(s <= 2.0 for s in env.sleeps)  # min delay between same-provider calls
         for call in await env.chat_calls():
-            assert call["body"]["max_tokens"] <= 32
+            assert call["body"]["max_tokens"] <= 256
         async with env.rt.sessionmaker() as db:
             actions = (await db.execute(select(AuditEvent.action))).scalars().all()
         assert "model.capability_probe" in actions
@@ -445,3 +445,59 @@ class TestBillingPaidRule:
         assert deployment_is_paid(True, "unknown", price)
         assert deployment_is_paid(True, "paid", None)
         assert deployment_is_paid(None, "free", None) and deployment_is_paid(False, "free", None)
+
+
+class TestFeatureRejectionClassification:
+    """Live finding: a reasoning model truncated at a tiny budget made Groq reply 400 "Failed to validate
+    JSON", which was recorded as json_object *unsupported*. Only explicit rejections count."""
+
+    def test_generation_failures_are_not_feature_rejections(self) -> None:
+        from keyladder.services.live_check import _is_feature_rejection
+
+        assert not _is_feature_rejection(
+            "Failed to validate JSON. Please adjust your prompt. See 'failed_generation' for more details."
+        )
+        assert not _is_feature_rejection("tool_use_failed: Failed to call a function")
+        assert not _is_feature_rejection("HTTP 400")
+
+    def test_explicit_rejections_are(self) -> None:
+        from keyladder.services.live_check import _is_feature_rejection
+
+        assert _is_feature_rejection("response_format json_schema is not supported by this model")
+        assert _is_feature_rejection("This model does not support tools")
+        assert _is_feature_rejection("Unrecognized request argument supplied: tools")
+
+
+class TestReprobe:
+    """``--reprobe`` re-tests an ``unsupported`` state that a probe recorded (it may have been a budget or
+    classification artefact), but never a documented one."""
+
+    async def test_reprobe_retests_probe_recorded_unsupported_only(self, env: Env) -> None:
+        await env.set_overrides(
+            "mock-text",
+            capabilities={
+                "tools": {
+                    "state": "unsupported",
+                    "source": "live_probe",
+                    "checked_at": "2026-11-30T10:00:00Z",
+                },
+                "json_object": {"state": "unsupported", "source": "catalog:search_summary"},
+            },
+        )
+        models = ("mock/mock-text",)
+
+        def planned(report: LiveCheckReport) -> set[str]:
+            return {p.probe for p in report.plan if p.model == "mock-text"}
+
+        def skipped(report: LiveCheckReport) -> dict[str, str]:
+            return {s.probe: s.reason for s in report.skipped if s.model == "mock-text"}
+
+        plain = await env.run(probe=True, dry_run=True, models=models)
+        assert "tools" not in planned(plain) and "json_object" not in planned(plain)
+        assert skipped(plain)["tools"] == skipped(plain)["json_object"] == "documented unsupported"
+
+        again = await env.run(probe=True, dry_run=True, models=models, reprobe=True)
+        assert "tools" in planned(again)  # the probe's own verdict is re-tested
+        assert "json_object" not in planned(again)  # documented unsupported: never
+        assert skipped(again)["json_object"] == "documented unsupported"
+        assert await env.chat_calls() == []  # dry run

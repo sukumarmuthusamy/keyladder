@@ -7,8 +7,9 @@ Two modes:
   the registry, reporting catalog models missing upstream (model-id drift) and upstream models the registry
   does not know. No completion is ever sent.
 * **Probe (``--probe``, opt-in).** Tiny requests through the real adapter path (with the egress checks) to
-  establish capabilities: ``chat`` (``max_tokens`` <= 16), ``streaming``, ``tools`` (one trivial tool),
-  ``json_object``, ``json_schema`` (a one-field schema), ``vision`` (only with ``--include-vision``).
+  establish capabilities: ``chat`` and ``streaming`` (``max_tokens`` 128), ``tools`` (one trivial tool),
+  ``json_object``, ``json_schema`` (a one-field schema; these three 256), ``vision`` (64, only with
+  ``--include-vision``).
 
 Safety rails (all enforced here, not by the CLI):
 
@@ -21,8 +22,10 @@ Safety rails (all enforced here, not by the CLI):
 * a provider is not called again in this run after its first rate-limit/quota error (the reported Retry-After
   is shown); no probe is ever retried;
 * results: ``verified`` on success, ``unsupported`` only when the model answered a plain chat probe but
-  rejected the same request with the capability added (a clear capability error); anything ambiguous leaves
-  the stored state unchanged. ``write=False`` records nothing;
+  rejected the same request with the capability added, with an explicit feature rejection (generation
+  failures such as "failed to validate JSON" are inconclusive); anything ambiguous leaves the stored state
+  unchanged. ``reprobe`` re-tests verified states and probe-recorded ``unsupported`` ones, never documented
+  ones. ``write=False`` records nothing;
 * output never contains secrets, prompts or response text: only lengths, finish reasons and error classes.
 """
 
@@ -92,7 +95,36 @@ _SCHEMA = {
 }
 #: rough input-token estimate per probe (prompt + framing); output is bounded by ``max_tokens``.
 _EST_INPUT = {"chat": 20, "streaming": 20, "tools": 60, "json_object": 30, "json_schema": 60, "vision": 110}
-_MAX_TOKENS = {"chat": 16, "streaming": 16, "tools": 32, "json_object": 32, "json_schema": 32, "vision": 16}
+#: Output budgets. Reasoning models spend output tokens on hidden reasoning before answering; with tiny
+#: budgets they end with ``finish=length`` and no content, and a JSON probe "fails to validate" (live
+#: finding on Groq gpt-oss and Cloudflare Gemma), so the budgets leave room for a short reasoning pass.
+_MAX_TOKENS = {
+    "chat": 128,
+    "streaming": 128,
+    "tools": 256,
+    "json_object": 256,
+    "json_schema": 256,
+    "vision": 64,
+}
+#: Only an explicit statement that the feature/parameter is not supported makes a 400/422 "unsupported";
+#: generation failures (truncated or invalid JSON, a failed tool call) are inconclusive.
+_FEATURE_REJECTION = (
+    "not supported",
+    "unsupported",
+    "does not support",
+    "doesn't support",
+    "not available for this model",
+    "is not enabled for this model",
+    "unknown parameter",
+    "unrecognized request argument",
+    "extra inputs are not permitted",
+)
+_GENERATION_FAILURE = (
+    "failed to validate",
+    "failed_generation",
+    "tool_use_failed",
+    "failed to call a function",
+)
 _STOP_PROVIDER = {ErrorClass.RATE_LIMITED, ErrorClass.QUOTA_EXHAUSTED}
 _STOP_CREDENTIAL = {ErrorClass.AUTH_FAILED, ErrorClass.PERMISSION_DENIED}
 
@@ -307,18 +339,29 @@ async def _check_credential(target: _Target, db_models: list[ModelEntry]) -> Cre
     except (TimeoutError, httpx.HTTPError, UpstreamError, NotImplementedError) as exc:
         report.detail = f"credential accepted; model listing unavailable ({type(exc).__name__})"
         return report
-    upstream = {m.id for m in listed}
+    # Compare normalised ids: e.g. Gemini lists ``models/gemini-2.5-flash`` for ``gemini-2.5-flash``.
+    upstream = {provider.profile.quirks.listed_model_id(m.id) for m in listed}
     report.models_listed = len(upstream)
     known = {m.model_id for m in db_models}
     report.catalog_present = sorted(m.model_id for m in db_models if m.model_id in upstream)
+    # Retired catalog models are expected to be gone upstream: not reported as drift.
     report.catalog_missing = sorted(
-        m.model_id for m in db_models if m.origin == "catalog" and m.model_id not in upstream
+        m.model_id
+        for m in db_models
+        if m.origin == "catalog"
+        and effective_model(m).get("lifecycle") != "retired"
+        and m.model_id not in upstream
     )
     report.unknown_upstream = len(upstream - known)
     return report
 
 
 # --------------------------------------------------------------------------------------------- planning
+
+
+def _source(eff: dict[str, Any], capability: str) -> str | None:
+    value = (eff.get("capabilities") or {}).get(capability)
+    return str(value.get("source")) if isinstance(value, dict) and value.get("source") else None
 
 
 def _state(eff: dict[str, Any], capability: str) -> str | None:
@@ -415,6 +458,8 @@ async def build_plan(
                 )
             for probe in probes:
                 state = _state(eff, probe)
+                if state == "unsupported" and options.reprobe and _source(eff, probe) == PROBE_SOURCE:
+                    state = None  # a probe's own "unsupported" can be re-tested; documented ones cannot
                 if state == "unsupported":
                     report.skipped.append(
                         SkippedProbe(target.label, model.model_id, probe, "documented unsupported")
@@ -666,13 +711,24 @@ async def _execute(
                 and chat_ok.get(key, False)
                 and outcome.http_status in (400, 422)
             ):
-                outcome.result = "unsupported"
-                outcome.detail = f"rejected with the {planned.probe} feature: {outcome.detail}"
+                if _is_feature_rejection(outcome.detail):
+                    outcome.result = "unsupported"
+                    outcome.detail = f"rejected with the {planned.probe} feature: {outcome.detail}"
+                else:
+                    outcome.result = "inconclusive"
+                    outcome.detail = f"generation failed, not a feature rejection: {outcome.detail}"
         report.outcomes.append(outcome)
         if options.write and outcome.result in ("verified", "unsupported"):
             outcome.written = await _write_capability(
                 maker, planned, outcome.result, clock=clock, actor=actor
             )
+
+
+def _is_feature_rejection(detail: str) -> bool:
+    text = detail.lower()
+    if any(marker in text for marker in _GENERATION_FAILURE):
+        return False
+    return any(marker in text for marker in _FEATURE_REJECTION)
 
 
 def _error_class(value: str | None) -> ErrorClass | None:

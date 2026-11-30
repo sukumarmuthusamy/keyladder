@@ -58,6 +58,9 @@ async def prepare_database(engine: AsyncEngine, *, auto_migrate: bool) -> None:
 async def open_runtime(
     settings: Settings, clock: Clock | None = None, *, migrate_db: bool | None = None
 ) -> Runtime:
+    from keyladder.providers.http import apply_upstream_settings
+
+    apply_upstream_settings(settings)
     clock = clock or SystemClock()
     ensure_private_dir(settings.data_dir)
     engine = create_engine(settings.resolved_database_url)

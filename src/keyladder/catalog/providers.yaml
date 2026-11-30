@@ -9,7 +9,7 @@
 #   reject_params: request fields the provider rejects whose omission changes semantics (request refused
 #                  for this provider before dispatch)
 #   passthrough_params: allowlisted extension fields forwarded verbatim (others are dropped + recorded)
-catalog_version: "2026.11.26.1"
+catalog_version: "2026.11.30.1"
 checked_date: "2026-11-26"
 providers:
   - slug: openai
@@ -59,9 +59,14 @@ providers:
       supports_embeddings: true
       passthrough_params: []
       quota_reset_tz: America/Los_Angeles
+      # GET /models lists "models/gemini-2.5-flash"; requests use "gemini-2.5-flash" (live listing,
+      # 2026-11-30). Stripped when reading model lists only.
+      model_id_prefix: "models/"
     free_tier_notes: >-
-      Free tier with per-project (not per-key) RPM/TPM/RPD limits; RPD resets at midnight Pacific;
-      free-tier content may be used to improve Google products (as documented, unverified on 2026-11-26).
+      Free tier with per-project (not per-key) RPM/TPM/RPD limits that vary by model (preview models are
+      tighter); RPD resets at midnight Pacific; free-tier content may be used to improve Google products.
+      Not every model has a free tier (e.g. Flex and some Pro/preview models), see the pricing page's Free
+      Tier column (search summary of ai.google.dev rate-limits and pricing pages, 2026-11-30).
       Keys from the same Google Cloud project share one quota: put them in one quota pool.
     docs_url: https://ai.google.dev/gemini-api/docs/openai
     verification:
@@ -90,8 +95,11 @@ providers:
         - {status: 403, contains: "flagged", error_class: content_filtered}
         - {status: 404, contains: "no endpoints found", error_class: invalid_request}
     free_tier_notes: >-
-      Some models are free with a ':free' suffix and low daily limits; most models are paid per token
-      (as documented, unverified on 2026-11-26).
+      Models with a ':free' suffix cost nothing; all ':free' requests share one account-wide limit:
+      20 requests/min, and 50 requests/day, or 1,000 requests/day once at least $10 of credits has been
+      purchased. Most other models are paid per token (search summary of openrouter.ai limits docs and
+      support article, 2026-11-30; the official page shows the mechanism, the numbers come from the
+      support article). ':free' variants come and go: 10 were listed on 2026-11-30.
     docs_url: https://openrouter.ai/docs/api-reference/overview
     verification:
       status: documented_unverified
@@ -107,8 +115,10 @@ providers:
       supports_stream_usage: true
       passthrough_params: []
     free_tier_notes: >-
-      Free hosted endpoints intended for prototyping, community-reported ~40 RPM (third-party source,
-      unverified on 2026-11-26).
+      Free trial use of the hosted API catalog (build.nvidia.com) for prototyping with an NVIDIA Developer
+      Program account. Credits were replaced by per-model trial rate limits, which NVIDIA does not
+      publish (shown in the build.nvidia.com account menu); ~40 RPM is commonly reported (NVIDIA developer
+      forum moderator statements and user reports, search summary 2026-11-30). Not for production use.
     docs_url: https://docs.api.nvidia.com/nim/reference/llm-apis
     verification:
       status: documented_unverified
@@ -125,7 +135,12 @@ providers:
       reject_params: [logprobs, top_logprobs]
       passthrough_params: []
       supports_stream_usage: true
-    free_tier_notes: "Free tier with per-model RPM/RPD/TPM limits (as documented, unverified on 2026-11-26)."
+    free_tier_notes: >-
+      Free plan: RPM/RPD/TPM/TPD limits apply per organization (not per key) and per model, so keys of
+      one organization share a quota: put them in one quota pool. Exact limits are on the console's
+      limits page and in x-ratelimit-* headers; third parties report 30 RPM / 1K RPD / 8K TPM / 200K TPD
+      for openai/gpt-oss-120b. Preview models may be discontinued at short notice (search summary of
+      console.groq.com rate-limits and models docs, 2026-11-30).
     docs_url: https://console.groq.com/docs/openai
     verification:
       status: documented_unverified
@@ -141,8 +156,11 @@ providers:
       supports_stream_usage: true
       passthrough_params: []
     free_tier_notes: >-
-      No auto-renewing free tier: a one-time $5 credit valid 30 days after adding a payment method
-      (as documented, unverified on 2026-11-26).
+      No free tier: the open no-card free tier ended on 2026-07-21 and was replaced by a one-time starter
+      credit that needs a payment method; in October 2026 the trial was merged into a pay-as-you-go
+      Developer tier. API access stops when the trial credit is used up (third-party pricing trackers plus
+      a second-hand quote of inference-docs.cerebras.ai limits page, 2026-11-30; not confirmed on the
+      official page itself).
     docs_url: https://inference-docs.cerebras.ai/openai
     verification:
       status: documented_unverified
@@ -229,8 +247,12 @@ providers:
       supports_stream_usage: true
       passthrough_params: []
     free_tier_notes: >-
-      Monthly inference credits ($0.10 free users, $2 PRO), some providers excluded (as documented,
-      unverified on 2026-11-26). Credits are not a free tier: models are marked free_tier null.
+      Monthly inference credits: about $0.10 for free accounts, $2 for PRO; some providers excluded
+      (as documented, unverified on 2026-11-26). The live router listing (2026-11-30, 104 models) shows no
+      provider with is_free true. Credits are not a free tier: models are marked free_tier null. Live
+      2026-11-30: a free account got HTTP 402 "Purchase pre-paid credits to continue using Inference
+      Providers. Alternatively, subscribe to PRO to get monthly included credits." Free accounts cannot use
+      it in practice.
     docs_url: https://huggingface.co/docs/inference-providers/index
     verification:
       status: documented_unverified
@@ -262,7 +284,20 @@ providers:
       supports_stream_usage: true
       supports_embeddings: true
       passthrough_params: []
-    free_tier_notes: "10,000 neurons/day free (as documented, unverified on 2026-11-26); reset time unknown (00:00 UTC assumed)."
+      quota_reset_tz: UTC
+      # The OpenAI-compatible GET .../ai/v1/models answers 405 (live check, 2026-11-30). The key is checked
+      # with GET /client/v4/user/tokens/verify and models come from the account's model search
+      # (result[].name), both relative to the rendered base URL.
+      credential_check_path: ../../../../user/tokens/verify
+      models_path: ../models/search?task=Text%20Generation
+      models_list_field: result
+      models_id_field: name
+    free_tier_notes: >-
+      10,000 neurons/day free on every account, for every model; all limits reset daily at 00:00 UTC.
+      On the free plan requests fail once the allocation is used (no charge); above it the Workers Paid
+      plan bills $0.011 per 1,000 neurons. Some models are marked require_workers_paid in the model
+      search and are not usable on the free plan (search summary of developers.cloudflare.com Workers AI
+      pricing page, plus the live model search, 2026-11-30).
     docs_url: https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
     verification:
       status: documented_unverified

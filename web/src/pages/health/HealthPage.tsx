@@ -35,6 +35,7 @@ const REASON: Record<string, string> = {
   credential_quarantined: 'the provider rejected the key',
   credential_disabled: 'credential disabled',
   provider_disabled: 'provider disabled',
+  provider_not_configured: 'provider not configured (set its base URL variables)',
   model_not_found: 'the provider no longer lists this model',
   awaiting_probe: 'waiting for a probe request',
   probe_in_flight: 'a probe request is in flight',

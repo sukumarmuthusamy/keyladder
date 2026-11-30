@@ -305,6 +305,8 @@ def _filter_reasons(
     if cred.allowed_project_ids is not None and ctx.project_id not in cred.allowed_project_ids:
         reasons.append("credential_project_denied")
     # 2. credential / model state
+    if not cred.provider_configured:
+        reasons.append("provider_not_configured")
     if not cred.enabled:
         reasons.append("credential_disabled")
     if cred.expires_at is not None and cred.expires_at <= now:

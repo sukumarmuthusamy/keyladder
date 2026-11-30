@@ -11,7 +11,12 @@
   variable names (``app_settings._env_import``), deletion through the admin API or ``apply --prune`` moves
   it to a ``deleted`` list, and later starts skip that provider + name with a warning instead of
   re-creating it. Adding a credential with the same provider + name again clears the record.
-* ``KEYLADDER_CREDENTIAL_IMPORT=false`` (or ``create_app(import_env_credentials=False)``) turns the import
+* ``KEYLADDER_PROVIDER__<SLUG>__<VARIABLE>=<value>`` sets a provider's base-URL variable (e.g.
+  ``KEYLADDER_PROVIDER__CLOUDFLARE__ACCOUNT_ID``, stored as ``settings.account_id``): set when unset; a
+  different stored value is kept with a warning unless ``KEYLADDER_CREDENTIAL_IMPORT_UPDATE=true``. Only
+  variables the provider's profile declares are accepted, with the ``render_base_url`` value rule. These
+  values are not secret.
+* ``KEYLADDER_CREDENTIAL_IMPORT=false`` (or ``create_app(import_env_credentials=False)``) turns both imports
   off entirely.
 """
 
@@ -39,6 +44,7 @@ from keyladder.services.providers import SLUG_RE, known_provider_slugs
 log = logging.getLogger("keyladder.env_import")
 
 ENV_PREFIX = "KEYLADDER_CREDENTIAL__"
+PROVIDER_PREFIX = "KEYLADDER_PROVIDER__"
 RECORD_KEY = "_env_import"
 Outcome = Literal["created", "unchanged", "conflict", "updated", "invalid", "deleted"]
 
@@ -52,20 +58,22 @@ class EnvImportResult:
     reason: str | None = None
 
 
-def collect_env_credentials(environ: Mapping[str, str], env_file: Path | None) -> dict[str, str]:
+def collect_env_credentials(
+    environ: Mapping[str, str], env_file: Path | None, prefix: str = ENV_PREFIX
+) -> dict[str, str]:
     found: dict[str, str] = {}
     if env_file is not None and env_file.is_file():
         for key, value in dotenv_values(env_file).items():
-            if key.upper().startswith(ENV_PREFIX) and value is not None:
+            if key.upper().startswith(prefix) and value is not None:
                 found[key.upper()] = value
     for key, value in environ.items():
-        if key.upper().startswith(ENV_PREFIX):
+        if key.upper().startswith(prefix):
             found[key.upper()] = value
     return found
 
 
-def _split(variable: str) -> tuple[str, str] | None:
-    rest = variable[len(ENV_PREFIX) :]
+def _split(variable: str, prefix: str = ENV_PREFIX) -> tuple[str, str] | None:
+    rest = variable[len(prefix) :]
     parts = rest.split("__")
     if len(parts) != 2 or not parts[0] or not parts[1]:
         return None
@@ -129,9 +137,12 @@ async def import_env_credentials(
     environ: Mapping[str, str] | None = None,
     env_file: Path | None = None,
 ) -> list[EnvImportResult]:
+    results = await import_env_provider_settings(
+        maker, clock=clock, allow_update=allow_update, environ=environ, env_file=env_file
+    )
     variables = collect_env_credentials(os.environ if environ is None else environ, env_file)
-    results: list[EnvImportResult] = []
     if not variables:
+        _log_results(results)
         return results
     async with maker() as db, write_tx(db):
         known = await known_provider_slugs(db)
@@ -223,11 +234,100 @@ async def import_env_credentials(
                 )
         if record.value() != before:
             await _write_record(db, record, clock=clock)
+    _log_results(results)
+    return results
+
+
+def _log_results(results: list[EnvImportResult]) -> None:
     for result in results:
+        kind = "provider setting" if result.variable.startswith(PROVIDER_PREFIX) else "credential"
         if result.outcome in ("conflict", "invalid", "deleted"):
             log.warning(
-                "env credential %s skipped: %s", result.variable, result.reason, extra={"event": "env_import"}
+                "env %s %s skipped: %s", kind, result.variable, result.reason, extra={"event": "env_import"}
             )
         elif result.outcome in ("created", "updated"):
-            log.info("env credential %s %s", result.variable, result.outcome, extra={"event": "env_import"})
+            log.info("env %s %s %s", kind, result.variable, result.outcome, extra={"event": "env_import"})
+
+
+async def import_env_provider_settings(
+    maker: async_sessionmaker[AsyncSession],
+    *,
+    clock: Clock,
+    allow_update: bool,
+    environ: Mapping[str, str] | None = None,
+    env_file: Path | None = None,
+) -> list[EnvImportResult]:
+    """``KEYLADDER_PROVIDER__<SLUG>__<VARIABLE>`` → ``provider_configs.settings.<variable>`` (see module
+    docstring). The write goes through ``upsert_provider_config`` (same validation as the admin API; it
+    bumps the config version, so every process sees the change on its next request)."""
+    from keyladder.catalog.egress import valid_variable_value
+    from keyladder.db.models import ProviderConfig
+    from keyladder.services.providers import ProviderConfigError, try_load_profiles, upsert_provider_config
+
+    variables = collect_env_credentials(os.environ if environ is None else environ, env_file, PROVIDER_PREFIX)
+    results: list[EnvImportResult] = []
+    if not variables:
+        return results
+    profiles = {p.slug: p for p in try_load_profiles()[0]}
+    async with maker() as db, write_tx(db):
+        for variable in sorted(variables):
+            split = _split(variable, PROVIDER_PREFIX)
+            if split is None:
+                results.append(
+                    EnvImportResult(variable, None, None, "invalid", "expected __<SLUG>__<VARIABLE>")
+                )
+                continue
+            slug, name = split
+            if slug not in profiles and slug.replace("_", "-") in profiles:
+                slug = slug.replace("_", "-")
+            profile = profiles.get(slug)
+            if profile is None:
+                results.append(EnvImportResult(variable, slug, name, "invalid", "unknown provider"))
+                continue
+            if name not in profile.base_url_variables:
+                declared = ", ".join(profile.base_url_variables) or "none"
+                results.append(
+                    EnvImportResult(
+                        variable, slug, name, "invalid", f"not a base URL variable of {slug} ({declared})"
+                    )
+                )
+                continue
+            value = variables[variable].strip()
+            if not valid_variable_value(value):
+                results.append(
+                    EnvImportResult(
+                        variable, slug, name, "invalid", "value must be 1-64 letters, digits, '_' or '-'"
+                    )
+                )
+                continue
+            row = (
+                await db.execute(select(ProviderConfig).where(ProviderConfig.provider_slug == slug))
+            ).scalar_one_or_none()
+            settings = dict(row.settings or {}) if row is not None else {}
+            current = settings.get(name)
+            if current == value:
+                results.append(EnvImportResult(variable, slug, name, "unchanged"))
+                continue
+            if current is not None and not allow_update:
+                results.append(
+                    EnvImportResult(variable, slug, name, "conflict", "stored value differs; not overwritten")
+                )
+                continue
+            settings[name] = value
+            try:
+                await upsert_provider_config(db, slug, {"settings": settings}, clock=clock)
+            except ProviderConfigError as exc:
+                results.append(EnvImportResult(variable, slug, name, "invalid", str(exc)))
+                continue
+            outcome: Outcome = "created" if current is None else "updated"
+            await record_audit(
+                db,
+                SYSTEM,
+                "provider.env_import",
+                "provider",
+                slug,
+                clock=clock,
+                details={"setting": name, "from": current, "to": value},
+            )
+            results.append(EnvImportResult(variable, slug, name, outcome))
     return results

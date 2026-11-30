@@ -16,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal, Protocol, Self, runtime_checkable
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
@@ -505,16 +506,25 @@ class ProfileQuirks:
     passthrough_params: frozenset[str] = frozenset({"logit_bias", "top_k"})
     supports_stream_usage: bool = True
     supports_embeddings: bool = False
-    #: prefix prepended to the upstream model id (e.g. ``"models/"``).
+    #: prefix prepended to the upstream model id when sending (and stripped from listed ids).
     model_prefix: str = ""
+    #: prefix the provider's model listing puts in front of ids that requests use without it (Gemini's
+    #: OpenAI-compatible ``GET /models`` returns ``models/gemini-2.5-flash``). Only stripped when reading
+    #: upstream model lists (see ``ProfileQuirks.listed_model_id``); never sent.
+    model_id_prefix: str = ""
     #: headers always sent (non-secret).
     extra_headers: Mapping[str, str] = field(default_factory=dict)
     #: headers only sent when the owner opts in (e.g. OpenRouter attribution headers).
     optional_headers: Mapping[str, str] = field(default_factory=dict)
-    #: how to verify a credential: ``models`` (GET /models) or a path relative to base_url.
+    #: how to verify a credential: ``models`` (GET /models) or a path relative to base_url (see
+    #: ``join_profile_path``: a leading ``../`` climbs one base_url path segment, staying on the same host).
     credential_check_path: str = "/models"
-    #: models endpoint path relative to base_url (``None`` = provider has no listing).
+    #: models endpoint path relative to base_url (``None`` = provider has no listing); same rules.
     models_path: str | None = "/models"
+    #: key of the model list in the listing's JSON object (OpenAI: ``data``; Cloudflare: ``result``).
+    models_list_field: str = "data"
+    #: key of the model id in each listed entry (OpenAI: ``id``; Cloudflare's model search: ``name``).
+    models_id_field: str = "id"
     #: default max_tokens when the upstream requires one (Anthropic) and the client sent none.
     default_max_tokens: int = 4096
     #: timezone in which provider-side daily quotas reset; daily-quota cooldowns last until local midnight.
@@ -524,6 +534,51 @@ class ProfileQuirks:
     #: extra request headers a caller (``AdapterRequest.extra_headers``) may set for this provider,
     #: lower-case. Everything else from callers is dropped (see ``CALLER_HEADER_ALLOWLIST``).
     allowed_caller_headers: frozenset[str] = frozenset()
+
+    def listed_model_id(self, model_id: str) -> str:
+        """Normalise an id from the provider's model listing to the id Keyladder stores and routes on.
+
+        Strips ``model_id_prefix`` and ``model_prefix`` (each once, when present). Idempotent for real ids, so
+        callers comparing upstream lists with the registry may apply it to already-normalised ids.
+        """
+        for prefix in (self.model_id_prefix, self.model_prefix):
+            if prefix and model_id.startswith(prefix) and len(model_id) > len(prefix):
+                model_id = model_id[len(prefix) :]
+        return model_id
+
+
+#: endpoint paths a profile may declare: optional ``../`` prefixes, a plain path, an optional plain query.
+PROFILE_PATH_RE = re.compile(r"^(?:\.\./)*/?[A-Za-z0-9._~%/-]*(?:\?[A-Za-z0-9._~%=&+-]*)?$")
+
+
+def join_profile_path(base_url: str, path: str) -> str:
+    """The URL of a profile endpoint (``credential_check_path`` / ``models_path``) for ``base_url``.
+
+    ``/models`` or ``models`` is appended to ``base_url``. Each leading ``../`` first removes one trailing
+    path segment of ``base_url`` (RFC 3986 dot-segment semantics), so Cloudflare's
+    ``.../accounts/{id}/ai/v1`` with ``../models/search`` gives ``.../accounts/{id}/ai/models/search``.
+    Scheme and host never change. Raises ``ValueError`` for a malformed path or one that climbs above the
+    root (the catalog loader checks bundled paths with this).
+    """
+    if not PROFILE_PATH_RE.fullmatch(path):
+        raise ValueError(f"invalid profile path {path!r}")
+    ups = 0
+    rest = path
+    while rest.startswith("../"):
+        ups += 1
+        rest = rest[3:]
+    rest_path, _, query = rest.partition("?")
+    parts = [p for p in rest_path.split("/") if p]
+    if "//" in rest_path or any(p in {".", ".."} for p in parts):
+        raise ValueError(f"profile path {path!r} has empty or dot segments after the leading ../")
+    if not ups:
+        return base_url.rstrip("/") + "/" + path.lstrip("/")
+    split = urlsplit(base_url)
+    segments = [s for s in split.path.split("/") if s]
+    if ups > len(segments):
+        raise ValueError(f"profile path {path!r} climbs above the base URL root")
+    segments = segments[: len(segments) - ups]
+    return urlunsplit((split.scheme, split.netloc, "/" + "/".join([*segments, *parts]), query, ""))
 
 
 @dataclass(frozen=True, slots=True)

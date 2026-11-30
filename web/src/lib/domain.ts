@@ -58,6 +58,7 @@ const REASONS: Record<string, string> = {
   provider_denied: 'Route excludes this provider',
   model_not_allowed_for_key: 'Key/project may not use this model',
   credential_project_denied: 'Credential not allowed for this project',
+  provider_not_configured: 'Provider not configured (base URL variable missing)',
   credential_disabled: 'Credential disabled',
   credential_expired: 'Credential expired',
   credential_model_denied: 'Credential not assigned this model',

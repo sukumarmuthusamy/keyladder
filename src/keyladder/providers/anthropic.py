@@ -378,7 +378,10 @@ class AnthropicAdapter:
                 if isinstance(item, dict) and isinstance(item.get("id"), str):
                     name = item.get("display_name")
                     out.append(
-                        UpstreamModelInfo(id=item["id"], display_name=name if isinstance(name, str) else None)
+                        UpstreamModelInfo(
+                            id=self.profile.quirks.listed_model_id(item["id"]),
+                            display_name=name if isinstance(name, str) else None,
+                        )
                     )
             if not data.get("has_more") or not isinstance(data.get("last_id"), str):
                 break

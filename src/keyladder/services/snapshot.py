@@ -10,6 +10,9 @@ Mapping rules
 * Deployments follow the credential → model rule documented in ``services.catalog_sync``.
 * ``provider_configs.enabled = false`` disables every credential of that provider (reason
   ``credential_disabled``, plus a plan note).
+* A provider whose profile has ``base_url_variables`` (Cloudflare's ``{account_id}``) takes them from
+  ``provider_configs.settings``. While one is missing, the URL is never built and every credential of
+  the provider is rejected with ``provider_not_configured`` (plus a plan note naming the setting).
 * Credential health: ``health_state = quarantined`` → ``HealthSnap.quarantined``; ``cooldown_until`` →
   the credential cooldown. Pool cooldowns (``quota_pools.cooldown_until``) become
   ``scope_cooldowns["pool:<id>"]``.
@@ -36,7 +39,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from keyladder.catalog.capabilities import Capability, CapabilityState, Lifecycle
-from keyladder.catalog.egress import EgressError, validate_base_url
+from keyladder.catalog.egress import EgressError, render_base_url, validate_base_url
 from keyladder.catalog.pricing import Pricing
 from keyladder.catalog.registry import list_profiles
 from keyladder.db.config_version import current_version
@@ -67,6 +70,7 @@ from keyladder.security.key_guard import ensure_master_key_current
 from keyladder.services import app_settings
 from keyladder.services.catalog_sync import NON_CATALOG_RANK, catalog_order
 from keyladder.services.models import effective_model
+from keyladder.services.providers import base_url_variable_values
 
 log = logging.getLogger("keyladder.snapshot")
 
@@ -82,6 +86,16 @@ class ResolvedProvider:
     #: dispatch time (connect-time DNS re-check).
     owner_base_url: bool
     is_local: bool
+    #: ``base_url_variables`` the owner has not set (or set to an invalid value): the provider has no
+    #: usable URL and is never dispatched to (routing reason ``provider_not_configured``).
+    missing_variables: tuple[str, ...] = ()
+
+    @property
+    def configured(self) -> bool:
+        return not self.missing_variables
+
+    def configure_hint(self) -> str:
+        return "set " + ", ".join(f"settings.{v}" for v in self.missing_variables)
 
 
 @dataclass(frozen=True)
@@ -203,19 +217,48 @@ def resolve_provider(
     if isinstance(override, str) and override and profile.base_url_overridable:
         base_url = override.rstrip("/")
         owner = True
+    missing: tuple[str, ...] = ()
+    if not owner and profile.base_url_variables:
+        # e.g. Cloudflare's {account_id}: filled from settings.<name> with render_base_url's value rule.
+        # The rendered URL is partly owner-supplied, so it is egress-checked at dispatch like an override.
+        values, missing = base_url_variable_values(
+            profile.base_url_variables, config.settings if config is not None else None
+        )
+        base_url = ""
+        if not missing:
+            try:
+                base_url = render_base_url(profile.base_url, values)
+                owner = True
+            except EgressError:
+                missing = tuple(profile.base_url_variables)
     enabled = config.enabled if config is not None else True
     is_local = profile.is_local or bool(config is not None and config.is_local)
-    return ResolvedProvider(slug, profile, base_url, enabled, False, owner, is_local)
+    return ResolvedProvider(slug, profile, base_url, enabled, False, owner, is_local, missing)
 
 
 def check_dispatch_url(provider: ResolvedProvider, *, resolve: bool = True) -> None:
     """Connect-time egress check for owner-supplied base URLs (raises ``EgressError``).
 
-    Bundled profile URLs are trusted (they are code). Owner URLs are re-validated before every dispatch with
-    DNS resolution, so a hostname that later resolves to a metadata or forbidden address is refused.
+    Bundled profile URLs are trusted (they are code). Owner URLs, including bundled templates rendered with
+    owner-supplied variables, are re-validated before every dispatch with DNS resolution, so a hostname that
+    later resolves to a metadata or forbidden address is refused. A provider with a missing variable, or any
+    URL still containing a placeholder brace, is always refused.
     """
+    if provider.missing_variables:
+        raise EgressError("provider_not_configured", f"provider {provider.slug}: {provider.configure_hint()}")
+    if not provider.base_url or "{" in provider.base_url or "}" in provider.base_url:
+        raise EgressError("invalid_url", "the provider has no usable base URL")
     if provider.owner_base_url:
-        validate_base_url(provider.base_url, allow_local=provider.is_local, resolve=resolve)
+        try:
+            validate_base_url(provider.base_url, allow_local=provider.is_local, resolve=resolve)
+        except EgressError as exc:
+            # Behind an explicit upstream proxy the proxy resolves provider hosts and this host may not be
+            # able to. Accept an unresolvable *public* name (name checks still run; local endpoints never).
+            from keyladder.providers.http import upstream_network
+
+            if exc.reason != "unresolvable" or provider.is_local or upstream_network().proxy is None:
+                raise
+            validate_base_url(provider.base_url, allow_local=False, resolve=False)
 
 
 @dataclass(frozen=True)
@@ -299,6 +342,8 @@ async def load_config(db: AsyncSession, version: int) -> ConfigBundle:
             providers[slug] = resolved
             if not resolved.enabled:
                 notes.append(f"provider {slug} is disabled by the owner")
+            if not resolved.configured:
+                notes.append(f"provider {slug} is not configured: {resolved.configure_hint()}")
         provider = providers.get(slug)
         if provider is None:
             continue
@@ -311,6 +356,7 @@ async def load_config(db: AsyncSession, version: int) -> ConfigBundle:
             name=cred.name,
             priority=cred.priority,
             enabled=cred.enabled and provider.enabled,
+            provider_configured=provider.configured,
             pool_id=cred.pool_id,
             allowed_project_ids=(
                 frozenset(cred.allowed_project_ids) if cred.allowed_project_ids is not None else None

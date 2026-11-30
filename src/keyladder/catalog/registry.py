@@ -28,6 +28,7 @@ from keyladder.providers.base import (
     ProfileQuirks,
     ProviderProfile,
     Verification,
+    join_profile_path,
 )
 
 
@@ -55,10 +56,13 @@ class QuirksSpec(_Strict):
     supports_stream_usage: bool = True
     supports_embeddings: bool = False
     model_prefix: str = ""
+    model_id_prefix: str = ""
     extra_headers: dict[str, str] = Field(default_factory=dict)
     optional_headers: dict[str, str] = Field(default_factory=dict)
     credential_check_path: str = "/models"
     models_path: str | None = "/models"
+    models_list_field: str = Field(default="data", min_length=1)
+    models_id_field: str = Field(default="id", min_length=1)
     default_max_tokens: int = Field(default=4096, ge=1)
     quota_reset_tz: str | None = None
     error_rules: list[ErrorRuleSpec] = Field(default_factory=list)
@@ -108,7 +112,11 @@ class ModelSpec(_Strict):
     free_tier: bool | None = None
     lifecycle: Lifecycle = Lifecycle.UNKNOWN
     quality_tier: int | None = Field(default=None, ge=1, le=5)
-    source: Literal["search_summary", "prior_knowledge", "synthetic"]
+    source: Literal["search_summary", "provider_api", "prior_knowledge", "synthetic"]
+    #: date (YYYY-MM-DD) of an owner-authorized live validation (``keyladder live-check`` probes, confirmed
+    #: by gateway requests). Only a model with this date may carry ``verified`` capability states; they are
+    #: recorded with source ``catalog:live_probe`` and this date.
+    live_probe: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     notes: str = ""
 
 
@@ -132,6 +140,7 @@ class CatalogModel:
     quality_tier: int | None
     source: str
     notes: str
+    live_probe: str | None = None
 
     def capability(self, cap: Capability) -> CapabilityState:
         return self.capabilities.get(cap, CapabilityState.UNKNOWN)
@@ -181,10 +190,13 @@ def _to_profile(spec: ProviderSpec) -> ProviderProfile:
             supports_stream_usage=q.supports_stream_usage,
             supports_embeddings=q.supports_embeddings,
             model_prefix=q.model_prefix,
+            model_id_prefix=q.model_id_prefix,
             extra_headers=dict(q.extra_headers),
             optional_headers=dict(q.optional_headers),
             credential_check_path=q.credential_check_path,
             models_path=q.models_path,
+            models_list_field=q.models_list_field,
+            models_id_field=q.models_id_field,
             default_max_tokens=q.default_max_tokens,
             quota_reset_tz=q.quota_reset_tz,
             error_rules=tuple(ErrorRule(r.contains.lower(), r.error_class, r.status) for r in q.error_rules),
@@ -248,6 +260,26 @@ def _check_quirks(p: ProviderSpec) -> None:
         except (ZoneInfoNotFoundError, ValueError):
             raise CatalogError(f"{p.slug}: unknown quota_reset_tz {q.quota_reset_tz!r}") from None
     _check_bundled_base_url(p)
+    _check_endpoint_paths(p)
+
+
+def _check_endpoint_paths(p: ProviderSpec) -> None:
+    """Endpoint paths must resolve against the (rendered) base URL without leaving its host."""
+    if not p.base_url:
+        return
+    url = p.base_url
+    if p.base_url_variables:
+        url = render_base_url(url, {v: "x" for v in p.base_url_variables})
+    for kind, path in (
+        ("credential_check_path", p.quirks.credential_check_path),
+        ("models_path", p.quirks.models_path),
+    ):
+        if path is None:
+            continue
+        try:
+            join_profile_path(url, path)
+        except ValueError as exc:
+            raise CatalogError(f"{p.slug}: {kind}: {exc}") from None
 
 
 def _check_bundled_base_url(p: ProviderSpec) -> None:
@@ -295,8 +327,10 @@ def load_model_catalog_from(path: Path | None = None) -> ModelCatalog:
         if key in seen:
             raise CatalogError(f"duplicate model {m.provider}/{m.model_id}")
         seen.add(key)
-        if CapabilityState.VERIFIED in m.capabilities.values():
-            raise CatalogError(f"{m.provider}/{m.model_id}: the bundled catalog may never claim 'verified'")
+        if CapabilityState.VERIFIED in m.capabilities.values() and m.live_probe is None:
+            raise CatalogError(
+                f"{m.provider}/{m.model_id}: 'verified' needs a live_probe date (only live probes verify)"
+            )
         models.append(
             CatalogModel(
                 provider_slug=m.provider,
@@ -315,6 +349,7 @@ def load_model_catalog_from(path: Path | None = None) -> ModelCatalog:
                 quality_tier=m.quality_tier,
                 source=m.source,
                 notes=m.notes,
+                live_probe=m.live_probe,
             )
         )
     return ModelCatalog(parsed.catalog_version, parsed.checked_date, tuple(models))

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from keyladder.catalog.capabilities import CapabilityState
+from keyladder.catalog.capabilities import Capability, CapabilityState, Lifecycle
 from keyladder.catalog.egress import EgressError, render_base_url, validate_base_url
 from keyladder.catalog.pricing import Pricing, cost_micro_usd, usd_to_micro
 from keyladder.catalog.registry import (
@@ -55,13 +55,24 @@ def test_profiles_present_and_honest() -> None:
         get_profile("nope")
 
 
-def test_model_seed_never_claims_verified() -> None:
+def test_model_seed_claims_verified_only_with_a_live_probe_date() -> None:
     cat = load_model_catalog()
-    assert cat.catalog_version and cat.checked_date == "2026-11-26"
+    assert cat.catalog_version and cat.checked_date == "2026-11-30"
     providers = {p.slug for p in list_profiles()}
     assert {m.provider_slug for m in cat.models} <= providers
     for m in cat.models:
-        assert CapabilityState.VERIFIED not in m.capabilities.values()
+        if CapabilityState.VERIFIED in m.capabilities.values():
+            assert m.live_probe == "2026-11-30", f"{m.provider_slug}/{m.model_id}"
+    verified = {
+        (m.provider_slug, m.model_id)
+        for m in cat.models
+        if m.capabilities.get(Capability.CHAT) is CapabilityState.VERIFIED
+    }
+    assert ("groq", "openai/gpt-oss-120b") in verified and ("gemini", "gemini-3.5-flash") in verified
+    gpt = cat.get("groq", "openai/gpt-oss-120b")
+    assert gpt is not None and gpt.capabilities[Capability.JSON_SCHEMA] is CapabilityState.VERIFIED
+    assert cat.get("gemini", "gemini-2.5-flash").lifecycle is Lifecycle.DEPRECATED  # type: ignore[union-attr]
+    assert cat.get("gemini", "gemini-3.5-flash-lite").free_tier is True  # type: ignore[union-attr]
     assert all(m.pricing is None for m in cat.models if m.provider_slug != "mock")
     assert cat.get("mock", "mock-tools") is not None and len(cat.for_provider("mock")) >= 15
 
@@ -73,6 +84,10 @@ def test_loader_rejects_verified_and_unknown_keys(tmp_path: Path) -> None:
     )
     with pytest.raises(CatalogError):
         load_model_catalog_from(f)
+    f.write_text(
+        'catalog_version: "x"\nchecked_date: "d"\nmodels:\n  - {provider: mock, model_id: a, display_name: a, source: synthetic, live_probe: "2026-11-30", capabilities: {chat: verified}}\n'  # noqa: E501
+    )
+    assert load_model_catalog_from(f).models[0].live_probe == "2026-11-30"
     f.write_text(
         'catalog_version: "x"\nchecked_date: "d"\nmodels:\n  - {provider: mock, model_id: a, display_name: a, source: synthetic, typo: 1}\n'  # noqa: E501
     )

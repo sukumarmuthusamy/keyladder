@@ -116,6 +116,57 @@ describe('Providers & Credentials', () => {
     expect(JSON.stringify(Object.entries(sessionStorage))).not.toContain('gsk_');
   });
 
+  it('asks for a missing base-URL variable and saves it with the provider PATCH', async () => {
+    const cloudflare = {
+      slug: 'cloudflare',
+      display_name: 'Cloudflare Workers AI',
+      source: 'catalog',
+      enabled: true,
+      configured: true,
+      adapter: 'openai_compat',
+      base_url: 'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
+      docs_url: null,
+      is_local: false,
+      settings: { note: 'keep me' },
+      credential_count: 1,
+      updated_at: null,
+      anomaly: null,
+      effective_base_url: null,
+      base_url_variables: ['account_id'],
+      missing_variables: ['account_id'],
+    };
+    const { user, fetchMock } = renderApp(
+      '/providers',
+      fakeGateway({
+        '/admin/api/providers': {
+          catalog_available: true,
+          catalog_error: null,
+          items: [cloudflare],
+        },
+        '/admin/api/providers/cloudflare': () =>
+          jsonResponse(200, { ...cloudflare, missing_variables: [] }),
+      }),
+    );
+    expect(await screen.findByText('not configured: set account_id')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Configure Cloudflare Workers AI' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Configure Cloudflare Workers AI' });
+    await user.type(within(dialog).getByRole('textbox', { name: /account_id/ }), 'abc123');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([u, i]) => u === '/admin/api/providers/cloudflare' && i?.method === 'PATCH',
+        ),
+      ).toBe(true),
+    );
+    const patch = fetchMock.mock.calls.find(
+      ([u, i]) => u === '/admin/api/providers/cloudflare' && i?.method === 'PATCH',
+    )!;
+    expect(JSON.parse(patch[1]!.body as string)).toEqual({
+      settings: { note: 'keep me', account_id: 'abc123' },
+    });
+  });
+
   it('asks for explicit consent before testing a credential', async () => {
     const { user } = renderApp(
       '/providers',

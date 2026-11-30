@@ -34,11 +34,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from keyladder.catalog.capabilities import CapabilityState
-from keyladder.catalog.registry import CatalogModel, ModelCatalog, load_model_catalog
+from keyladder.catalog.registry import CatalogModel, ModelCatalog, get_profile, load_model_catalog
 from keyladder.clock import Clock
 from keyladder.db.models import ModelEntry
 from keyladder.ids import new_ulid
-from keyladder.providers.base import UpstreamModelInfo
+from keyladder.providers.base import ProfileQuirks, UpstreamModelInfo
 
 _LIFECYCLE_MAP = {"active": "active", "deprecated": "deprecated", "retired": "retired"}
 REMOVED_PREFIX = "removed:"
@@ -47,10 +47,22 @@ NON_CATALOG_RANK = 100_000
 
 
 def catalog_capabilities(model: CatalogModel, checked_date: str) -> dict[str, Any]:
-    caps: dict[str, Any] = {
-        cap.value: {"state": state.value, "source": f"catalog:{model.source}", "checked_at": checked_date}
-        for cap, state in model.capabilities.items()
-    }
+    """Catalog states with their provenance. ``verified`` states come from a dated live probe
+    (``live_probe`` in models.yaml) and say so; every other state carries the model's catalog source."""
+    caps: dict[str, Any] = {}
+    for cap, state in model.capabilities.items():
+        if state is CapabilityState.VERIFIED and model.live_probe:
+            caps[cap.value] = {
+                "state": state.value,
+                "source": "catalog:live_probe",
+                "checked_at": model.live_probe,
+            }
+        else:
+            caps[cap.value] = {
+                "state": state.value,
+                "source": f"catalog:{model.source}",
+                "checked_at": checked_date,
+            }
     return caps
 
 
@@ -237,8 +249,14 @@ async def add_discovered_models(
             shown = model_id if isinstance(model_id, str) else repr(model_id)
             skipped.append({"id": "".join(ch for ch in shown[:64] if ch.isprintable()), "reason": reason})
 
+    try:  # listing-id normalisation (e.g. Gemini's ``models/`` prefix); adapters already apply it
+        quirks: ProfileQuirks | None = get_profile(provider_slug).quirks
+    except KeyError:  # custom provider slug
+        quirks = None
     for info in listed:
         mid = info.id
+        if quirks is not None and isinstance(mid, str):
+            mid = quirks.listed_model_id(mid)
         if not isinstance(mid, str) or not MODEL_ID_RE.fullmatch(mid):
             skip(mid, "invalid_model_id")
             continue

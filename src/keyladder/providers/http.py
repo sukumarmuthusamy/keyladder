@@ -13,10 +13,12 @@ from __future__ import annotations
 import asyncio
 import json
 import socket
+import ssl
 import time
 from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any, Self
 from urllib.parse import urlsplit
 
@@ -41,20 +43,73 @@ MAX_ERROR_BODY_BYTES = 64 * 1024
 MAX_RESPONSE_BODY_BYTES = 32 * 1024 * 1024
 
 
+@dataclass(frozen=True)
+class UpstreamNetwork:
+    """Owner-configured route to providers (``KEYLADDER_UPSTREAM_PROXY`` / ``_CA_BUNDLE``)."""
+
+    proxy: str | None = None
+    ca_bundle: str | None = None
+
+
+_upstream = UpstreamNetwork()
+
+#: Hosts that never go through the upstream proxy (local providers such as Ollama).
+_LOCAL_MOUNTS = ("all://localhost", "all://127.0.0.1", "all://[::1]")
+
+
+def configure_upstream(proxy: str | None, ca_bundle: str | None) -> None:
+    """Set the process-wide upstream route and switch the default egress guard to proxy mode.
+
+    With a proxy, the proxy resolves provider hostnames, and this host may not be able to. The egress guard
+    then accepts a public hostname it cannot resolve (IP literals and local names are still refused).
+    """
+    global _upstream, _default_guard
+    _upstream = UpstreamNetwork(proxy=proxy, ca_bundle=ca_bundle)
+    _default_guard = EgressGuard(allow_unresolved=proxy is not None)
+
+
+def apply_upstream_settings(settings: Any) -> None:
+    """Apply ``KEYLADDER_UPSTREAM_PROXY`` / ``_CA_BUNDLE`` when set. Never resets an existing route, so a
+    throwaway in-process app (eval lab) cannot switch a running server's proxy off."""
+    proxy = getattr(settings, "upstream_proxy", None)
+    ca = getattr(settings, "upstream_ca_bundle", None)
+    if proxy or ca:
+        configure_upstream(proxy, str(ca) if ca else None)
+
+
+def upstream_network() -> UpstreamNetwork:
+    return _upstream
+
+
 def make_http_client(
     *,
     proxy: str | None = None,
     max_connections: int = 100,
-    verify: bool | str = True,
+    verify: bool | str | None = None,
 ) -> httpx.AsyncClient:
     """Default client for adapters: no redirects, no environment trust (no ``.netrc`` credentials or
-    implicit proxies), conservative pool. Pass ``proxy`` explicitly if the owner configured one."""
+    implicit proxies), conservative pool. Uses the owner-configured upstream proxy and CA bundle
+    (``configure_upstream``) unless ``proxy``/``verify`` are passed; loopback hosts bypass the proxy."""
+    proxy = proxy if proxy is not None else _upstream.proxy
+    if verify is None:
+        verify = True
+        if _upstream.ca_bundle:
+            verify = ssl.create_default_context(cafile=_upstream.ca_bundle)  # type: ignore[assignment]
+    limits = httpx.Limits(max_connections=max_connections, max_keepalive_connections=20)
+    mounts: dict[str, httpx.AsyncBaseTransport | None] | None = None
+    if proxy:
+        proxied = httpx.AsyncHTTPTransport(
+            proxy=proxy, verify=verify, limits=limits, trust_env=False, retries=0
+        )
+        direct = httpx.AsyncHTTPTransport(verify=verify, limits=limits, trust_env=False, retries=0)
+        mounts = {pattern: direct for pattern in _LOCAL_MOUNTS}
+        mounts["all://"] = proxied
     return httpx.AsyncClient(
         follow_redirects=False,
         trust_env=False,
-        proxy=proxy,
         verify=verify,
-        limits=httpx.Limits(max_connections=max_connections, max_keepalive_connections=20),
+        mounts=mounts,
+        limits=limits,
         timeout=httpx.Timeout(60.0, connect=10.0),
         headers={"User-Agent": "keyladder"},
     )
@@ -196,9 +251,12 @@ class EgressGuard:
         resolver: Callable[[str, int], Iterable[str]] | None = None,
         cache_ttl_s: float = 30.0,
         allow_cgnat: bool = False,
+        allow_unresolved: bool = False,
     ) -> None:
         self._resolver = resolver
         self._allow_cgnat = allow_cgnat
+        #: proxy mode: a hostname this host cannot resolve is checked by name only (the proxy resolves it)
+        self._allow_unresolved = allow_unresolved
         self._ttl = cache_ttl_s
         self._cache: dict[tuple[str, int, bool], float] = {}
 
@@ -225,9 +283,12 @@ class EgressGuard:
         except (OSError, UnicodeError):
             addrs = []
         try:
-            validate_base_url(
-                url, allow_local=allow_local, resolver=lambda _h, _p: addrs, allow_cgnat=self._allow_cgnat
-            )
+            if not addrs and self._allow_unresolved and not allow_local:
+                validate_base_url(url, allow_local=False, resolve=False, allow_cgnat=self._allow_cgnat)
+            else:
+                validate_base_url(
+                    url, allow_local=allow_local, resolver=lambda _h, _p: addrs, allow_cgnat=self._allow_cgnat
+                )
         except EgressError as exc:
             raise _egress_refused(exc.reason) from None
         self._cache[key] = now + self._ttl

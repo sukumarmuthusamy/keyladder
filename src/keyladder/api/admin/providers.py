@@ -20,6 +20,7 @@ from keyladder.services.providers import (
     ProviderConfigError,
     UnsafeBaseURLError,
     effective_base_url,
+    missing_base_url_variables,
     try_load_profiles,
     upsert_provider_config,
     validate_custom_base_url,
@@ -43,7 +44,17 @@ class ProviderOut(BaseModel):
     updated_at: datetime | None
     anomaly: str | None = Field(default=None, description="set when stored configuration is being ignored")
     effective_base_url: str | None = Field(
-        default=None, description="where requests are actually sent (profile URL or a validated override)"
+        default=None,
+        description="where requests are actually sent (profile URL, rendered template or a validated "
+        "override); null while a required base URL variable is missing",
+    )
+    base_url_variables: list[str] = Field(
+        default_factory=list,
+        description="placeholders in the profile's base_url, set as settings.<name> (e.g. account_id)",
+    )
+    missing_variables: list[str] = Field(
+        default_factory=list,
+        description="base_url_variables that are unset or invalid: the provider is not dispatched to",
     )
 
 
@@ -118,6 +129,8 @@ async def _provider_list(db: DB) -> ProviderList:
                 updated_at=cfg.updated_at if cfg else None,
                 anomaly=_anomaly(p, cfg),
                 effective_base_url=effective_base_url(p, cfg),
+                base_url_variables=list(p.base_url_variables),
+                missing_variables=list(missing_base_url_variables(p, cfg)),
             )
         )
     for slug, cfg in sorted(configs.items()):

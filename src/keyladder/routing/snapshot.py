@@ -82,6 +82,8 @@ class CredentialSnap:
     #: ``paid``: billing-enabled key, every call may cost money, even on a "free-tier" model;
     #: ``unknown`` (default): treated as paid when the model has known (non-zero) pricing.
     billing: Literal["free", "paid", "unknown"] = "unknown"
+    #: False when the provider lacks a required base-URL variable (``provider_not_configured``).
+    provider_configured: bool = True
 
 
 @dataclass(frozen=True, slots=True)

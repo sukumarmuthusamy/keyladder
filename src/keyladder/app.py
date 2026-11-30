@@ -156,6 +156,9 @@ def create_app(
     settings = settings or Settings()
     import_env = settings.credential_import if import_env_credentials is None else import_env_credentials
     pin_quiet_loggers()  # also when the app is embedded without configure_logging (review I1)
+    from keyladder.providers.http import apply_upstream_settings
+
+    apply_upstream_settings(settings)
     clock = clock or SystemClock()
 
     @asynccontextmanager

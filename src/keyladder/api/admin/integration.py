@@ -256,6 +256,8 @@ async def discover_models(
     provider = await resolve_provider_for(db, row.provider_slug)
     if provider is None:
         raise invalid(f"no adapter profile for provider {row.provider_slug}")
+    if not provider.configured:
+        raise invalid(f"provider_not_configured: provider {row.provider_slug}: {provider.configure_hint()}")
     try:
         secret = creds.decrypt_credential_secret(ctx.master_key, row)
     except SecretDecryptError as exc:
@@ -416,10 +418,13 @@ async def deployment_health(
         provider_enabled = (
             bundle.providers[d.provider_slug].enabled if d.provider_slug in bundle.providers else True
         )
+        resolved = bundle.providers.get(d.provider_slug)
         if c.health.quarantined:
             state, reason = "quarantined", "credential_quarantined"
         elif not provider_enabled:
             state, reason = "disabled", "provider_disabled"
+        elif resolved is not None and not resolved.configured:
+            state, reason = "disabled", "provider_not_configured"
         elif cred_row is not None and not cred_row.enabled:
             state, reason = "disabled", "credential_disabled"
         elif c.expires_at is not None and c.expires_at <= now:
