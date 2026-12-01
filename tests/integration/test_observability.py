@@ -51,15 +51,16 @@ def test_percentile_is_nearest_rank() -> None:
 
 async def test_trace_and_attempts_record_upstream_time_and_overhead(ladder: Harness) -> None:
     h = ladder
+    # 80 ms upstream delay; the bound is 60 because Windows clocks tick about every 16 ms
     h.queue("gemini", "mock-text", {"delay_ms": 80})
     r = await h.chat(h.keys["app"], HI)
     assert r.status_code == 200, r.text
     trace = await h.trace(r.headers["x-request-id"])
-    assert trace.upstream_ms is not None and trace.upstream_ms >= 80
+    assert trace.upstream_ms is not None and trace.upstream_ms >= 60
     assert trace.overhead_ms is not None and trace.overhead_ms >= 0
     assert trace.total_ms == trace.upstream_ms + trace.overhead_ms
     (attempt,) = await h.attempts(trace.id)
-    assert attempt.latency_ms is not None and attempt.latency_ms >= 80
+    assert attempt.latency_ms is not None and attempt.latency_ms >= 60
     assert attempt.overhead_ms is not None and 0 <= attempt.overhead_ms <= trace.overhead_ms
     admin = await h.admin()
     detail = (await admin.get(f"/admin/api/traces/{trace.id}")).json()

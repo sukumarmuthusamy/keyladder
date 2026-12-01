@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import os
 import stat
 import zipfile
 from pathlib import Path
@@ -35,6 +36,9 @@ from keyladder.services.env_import import import_env_credentials
 from keyladder.services.key_rotation import RotationError, rewrap_all, rotate_master_key
 from tests.conftest import make_settings
 from tests.helpers import add_credential
+
+# Windows has no POSIX permission bits (docs/security/threat-model.md); the 0600 checks are POSIX-only.
+POSIX_MODES = os.name == "posix"
 
 SECRET = "sk-proj-SECRETVALUE-0123456789abcdef"
 
@@ -73,7 +77,7 @@ class TestMasterKey:
         try:
             key_file = data_dir / "master.key"
             assert rt.loaded_key.source == "generated"
-            assert stat.S_IMODE(key_file.stat().st_mode) == 0o600
+            assert not POSIX_MODES or stat.S_IMODE(key_file.stat().st_mode) == 0o600
             assert "BACK THIS FILE UP" in caplog.text
             assert rt.master_key.to_b64() not in caplog.text
         finally:
@@ -134,7 +138,7 @@ class TestRotation:
         assert report.credentials == 2 and report.new_kek_id == new.kek_id
         assert report.backup_path.exists() and report.key_backup_path and report.key_backup_path.exists()
         assert MasterKey.from_b64(report.key_backup_path.read_text()) == old.key
-        assert stat.S_IMODE(report.key_backup_path.stat().st_mode) == 0o600
+        assert not POSIX_MODES or stat.S_IMODE(report.key_backup_path.stat().st_mode) == 0o600
         rt = await open_runtime(settings, clock)
         try:
             assert rt.master_key == new
@@ -212,7 +216,8 @@ class TestBackup:
         archive = tmp_path / "b.zip"
         info = await create_backup(rt.engine, rt.sessionmaker, archive, clock=clock, master=rt.master_key)
         await rt.close()
-        assert info.row_counts["credentials"] == 1 and stat.S_IMODE(archive.stat().st_mode) == 0o600
+        assert info.row_counts["credentials"] == 1
+        assert not POSIX_MODES or stat.S_IMODE(archive.stat().st_mode) == 0o600
         raw = archive.read_bytes()
         assert raw.startswith(ENVELOPE_MAGIC) and is_encrypted_archive(archive)
         # Nothing of the zip is visible in the file: no member names, no manifest, no table rows.

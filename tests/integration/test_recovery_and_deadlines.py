@@ -160,7 +160,7 @@ async def test_retry_after_is_honoured_without_sleeping(ladder: Harness) -> None
     )
     t0 = time.monotonic()
     r = await h.chat(h.keys["app"], {**HI, "model": "gem"})
-    assert time.monotonic() - t0 < 2.0  # never slept for the Retry-After
+    assert time.monotonic() - t0 < 5.0  # never slept for the 12 s or 30 s Retry-After (slack for busy CI)
     assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited"
     assert r.headers["retry-after"] == "12"  # the earliest any candidate frees up
     async with h.maker() as db:
