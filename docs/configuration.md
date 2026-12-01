@@ -48,7 +48,9 @@ are case-insensitive. List values are comma-separated.
 | `KEYLADDER_SETUP_TOKEN_TTL_MINUTES` | `1440` | Lifetime of first-run and reset setup tokens. |
 | `KEYLADDER_CREDENTIAL_IMPORT` | `true` | Import `KEYLADDER_CREDENTIAL__*` variables (environment and `.env`) at startup. Set `false` to ignore them. |
 | `KEYLADDER_CREDENTIAL_IMPORT_UPDATE` | `false` | Let `KEYLADDER_CREDENTIAL__*` variables overwrite an existing credential whose secret differs. |
-| `KEYLADDER_ENV_FILE` | `.env` | Which env file to read. |
+| `KEYLADDER_ENV_FILE` | `.env` | Which env file to read. Read from the process environment only (it cannot name itself in a `.env`). |
+| `KEYLADDER_DEMO` | `false` | Demo mode: the bundled mock provider runs in process and fake credentials are seeded, so no API key is needed. Same as `keyladder serve --demo`; works from `.env` too. Never combine it with real credentials; remove the demo data with `keyladder demo --remove`. |
+| `KEYLADDER_BUILD_SHA` | unset | Git commit of the build, shown by `GET /version` as `git_sha`. The Docker image sets it from the `KEYLADDER_BUILD_SHA` build argument. Without it, a server running from a git checkout reads the commit from `.git`; otherwise `git_sha` is `null`. Only a hexadecimal commit id (7-40 characters) is accepted; anything else is ignored. |
 | `KEYLADDER_UPSTREAM_PROXY` | empty | Explicit HTTP(S) proxy for every call to a provider, e.g. `http://proxy.example:3128`. See "Upstream proxy" below. |
 | `KEYLADDER_UPSTREAM_CA_BUNDLE` | empty | Extra CA bundle (PEM file) trusted for provider calls, e.g. the CA of a TLS-inspecting proxy. |
 
@@ -132,10 +134,35 @@ and the credential test and model discovery refuse with the same reason.
 |---|---|---|
 | `paid_usage_enabled` | `false` | Master switch for paid upstream usage. Each credential must also set `paid_allowed`. Turning it on through the API requires `confirm_paid_usage: true`, and the change is audited as `settings.paid_usage`. |
 | `kill_switch` | `false` | Refuse all data-plane traffic immediately. |
-| `content_capture` | `false` | Store prompts and responses in traces. |
+| `content_capture` | `false` | Opt-in. Store the request messages and the response text of each `/v1/chat/completions`, `/v1/messages` and playground request with its trace (see "Content capture" below). |
+| `content_capture_retention_hours` | `24` | How long captured content is kept (1-168 hours), independently of the trace. |
 | `trace_retention_days` | `14` | How long request traces are kept. |
 | `audit_retention_days` | `90` | How long audit events are kept. |
 | `unknown_capability_policy` | `reject` | `reject`, `warn` or `allow`: what routing does when a required capability is unknown. |
+
+### Content capture
+
+Off by default. Traces always store metadata only (the routing decision, attempts, usage, timings);
+content capture adds the content of each request for debugging, with these rules:
+
+- **What.** The client's `messages` (plus the Anthropic `system` prompt) and the response text (assistant
+  content and tool-call names and arguments; for streams, what was streamed). Embeddings are never
+  captured. Each part is capped at 64,000 characters (`truncated` is then set).
+- **Where.** A separate `trace_contents` row per trace, shown as "Captured content" on the trace page only
+  when present. It is never part of the trace or audit exports, backups, the config export or eval reports.
+- **Scrubbing, before anything is written.** Every stored provider credential secret (with its JSON-escaped,
+  base64 and percent-encoded forms), the caller's virtual key, and known key shapes (`sk-…`, `AIza…`,
+  `gsk_…`, `nvapi-…`, `kl-…`, `Bearer …`, `api_key=…`) are replaced with `[REDACTED]`. Anything else the
+  user sent (names, addresses, unusual secrets) is stored as sent.
+- **Retention.** `content_capture_retention_hours` (default 24). The reconciler deletes expired content on
+  every pass (every 30 s); deleting a trace deletes its content. Turning capture off stops new capture;
+  content already stored stays until it expires or is purged.
+- **Purge.** Settings → "Purge captured content now", or `POST /admin/api/content/purge`, deletes all of it
+  at once (audited as `content.purge`; trace metadata stays).
+- **Backups.** Never included: `keyladder backup` skips the `trace_contents` table, so content cannot
+  outlive its retention in an archive.
+
+Who can read it: anyone with dashboard access. See [`security/threat-model.md`](security/threat-model.md).
 
 ## Declarative configuration: `keyladder apply`
 
@@ -163,7 +190,11 @@ OpenRouter `:free`, with conservative limits and their sources) is in
 | Limit | name |
 | Provider | slug |
 
-Only the fields present in the document are applied. Route config changes create a new route version.
+Only the fields present in the document are applied. A route config change creates a new route version
+and **publishes it directly**: `apply` is config-as-code, reviewed where the file lives, so it skips the
+dashboard's draft step and its synthetic checks (the config is still validated). A draft saved in the
+dashboard is left alone and shows as stale. `export` writes published configs only, never drafts. See
+[ADR 0010](adr/0010-route-drafts-and-publishing.md).
 
 **Secrets.** Secrets may only appear as environment references, and only to variables meant for
 Keyladder. The following are accepted:

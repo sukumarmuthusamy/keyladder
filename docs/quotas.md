@@ -28,6 +28,14 @@ day has 23 to 25 hours (see `quota/windows.py`).
 In addition to explicit limits, **`credential.max_concurrency`** acts as an implicit `concurrent` limit on
 that credential.
 
+**Per-request cost ceiling.** Limits cap spend over a window; a ceiling caps a single request. Set
+`max_cost_micro_usd` on a route config or on a virtual key (the lower one applies). Routing rejects any
+paid candidate whose estimated maximum cost (input estimate plus the maximum output, at the model's
+price, as in "What a request reserves") is above it, with the reason `cost_ceiling_exceeded`. Free
+deployments are never affected, and a paid deployment with an unknown price is already refused
+(`price_unknown`). The ceiling applies to each attempt; failed attempts are rarely billed, but a request
+that falls back can be billed by more than one provider, so keep a `cost_micro_usd` limit as well.
+
 ### Which limits apply to an attempt
 
 An attempt is one call to one deployment (a credential + model pair). All of these apply, if they are
@@ -216,6 +224,14 @@ The owner resolves uncertain rows from the provider's own billing or usage page:
   the state and amounts that were read: if the executor settled the row meanwhile, the call returns
   `409` and changes nothing. The resolution is audited, including the amounts before the change.
 * `POST /admin/api/ledger/reconcile` runs a reconciliation pass immediately.
+
+### Kill switch and revocation with requests in flight
+
+Admission is where limits, the kill switch and key validity are enforced, so changing them affects the
+next request, not the ones already admitted. A stream that has started when the kill switch is engaged or
+its key is revoked finishes normally and is settled like any other request; new requests are refused at
+once. The full rule and how to stop running streams immediately are in
+[api.md](api.md#execution-semantics) ("Requests already running when access is cut").
 
 ## What the gateway cannot see
 

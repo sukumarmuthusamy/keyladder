@@ -7,7 +7,8 @@ Keyladder is a single process with a single data directory. The supported ways t
 3. **Behind a TLS reverse proxy** when you really need access from other machines.
 
 Configuration reference: [`configuration.md`](configuration.md). Security background:
-[`security/threat-model.md`](security/threat-model.md).
+[`security/threat-model.md`](security/threat-model.md). Day-to-day operations (backups, upgrades and
+rollback, monitoring, incident runbooks): [`operations.md`](operations.md).
 
 ## 1. Local (uv)
 
@@ -35,7 +36,8 @@ The `Dockerfile` is multi-stage:
 | 2 | `python:3.12-slim` + uv | Runs `uv sync --locked --no-dev --extra postgres --no-editable` into `/opt/keyladder` (PostgreSQL driver included). |
 | runtime | `python:3.12-slim` | Non-root user `keyladder` (uid 10001); data volume `/data` (0700); `HEALTHCHECK` on `/health/live`; `ENTRYPOINT ["keyladder"]`, `CMD ["serve", "--host", "0.0.0.0"]`. Migrations run on start. |
 
-No secrets are baked into the image. Base images are pinned by tag; release CI pins them by digest.
+No secrets are baked into the image. The Dockerfile's base images are build args that default to tags;
+the release workflow overrides them with digest-pinned references ([release.md](release.md#base-images)).
 
 ```bash
 docker build -t keyladder:local .
@@ -147,19 +149,23 @@ You can also run it with `make smoke`.
    `docker compose build --pull && docker compose up -d`.
 3. Migrations run automatically on start (`KEYLADDER_AUTO_MIGRATE=true`). With auto-migration off, run
    `keyladder migrate` first. The server refuses to start on an out-of-date schema.
+4. To roll back, restore the pre-upgrade backup with the previous version: see
+   [operations.md](operations.md#roll-back-an-upgrade). A migration that fails rolls back on its own.
 
 ## Backups and restore
 
 | Task | Local | Compose |
 |---|---|---|
-| Back up | `keyladder backup` (`make backup`) → `data/backups/keyladder-backup-<ts>.zip` | `docker compose exec gateway keyladder backup`, then copy the file out with `docker compose cp` |
-| Restore (server stopped) | `keyladder restore FILE [--force]` (`make restore FILE=… [FORCE=1]`) | `docker compose stop gateway`, then `docker compose run --rm -v "$PWD/backup.zip:/restore.zip:ro" gateway restore /restore.zip --force`, then `docker compose start gateway` |
+| Back up | `keyladder backup [--keep N]` (`make backup`) → `data/backups/keyladder-backup-<ts>.klbak` | `docker compose exec gateway keyladder backup`, then copy the file out with `docker compose cp` |
+| Restore (server stopped) | `keyladder restore FILE [--force]` (`make restore FILE=… [FORCE=1]`) | `docker compose stop gateway`, then `docker compose run --rm -v "$PWD/backup.klbak:/restore.klbak:ro" gateway restore /restore.klbak --force`, then `docker compose start gateway` |
 
-Backups are consistent, authenticated with a key derived from the master key, and keep provider secrets
-encrypted. They **never** contain the master key.
+Backups are consistent, **encrypted and authenticated** with keys derived from the master key (provider
+secrets are additionally encrypted on their own). They **never** contain the master key. `--keep N` prunes
+older automatic backups. Older unencrypted `.zip` backups (format v2) still restore, with a warning.
 
 Restore needs the matching master key. It is atomic, and `--force` keeps a pre-restore backup. Restored
-sessions are revoked, so sign in again afterwards.
+sessions are revoked, so sign in again afterwards. Scheduling, retention, restore rehearsal and
+master-key rotation: [operations.md](operations.md#back-up).
 
 ## Exposing Keyladder beyond localhost
 

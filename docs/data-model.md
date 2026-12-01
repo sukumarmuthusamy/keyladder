@@ -43,10 +43,10 @@ The schema is defined in `src/keyladder/db/models.py` and created by Alembic mig
 | `credentials` | Provider secrets (many per provider). | unique `(provider_slug, name)`; `priority` (lower is tried first); `pool_id` FK (SET NULL); `allowed_project_ids` (NULL = all); `paid_allowed` (default false); `max_concurrency` (> 0); health and validation fields; envelope-encryption fields `secret_ciphertext`, `secret_nonce`, `wrapped_dek`, `dek_nonce`, `kek_id`, `secret_version` (≥ 1); `secret_fingerprint` (12 hex chars of a keyed HMAC); `secret_hint` (last 4 characters, empty for secrets shorter than 16) |
 | `models` | Model registry. | unique `(provider_slug, model_id)`; `capabilities` `{name: {state, source, checked_at}}`, where state is one of verified, documented, inferred, unknown or unsupported; `pricing` `{input_micro_usd_per_mtok, output_micro_usd_per_mtok, source, checked_at}`; `free_tier` (true, false or null); `lifecycle` (CHECK: active, deprecated, retired); `origin` (CHECK: catalog, discovered, manual); `quality_tier`; `overrides` |
 | `credential_models` | Which models a credential serves, and their order. | PK `(credential_id, model_id)`, both FKs cascade; `rank` ascending; `enabled` |
-| `routes` | The aliases clients send as `model`. | `name` unique; `current_version_id` (application-enforced pointer to `route_versions.id`; no FK because the two tables reference each other); `enabled` |
+| `routes` | The aliases clients send as `model`. | `name` unique; `current_version_id` (application-enforced pointer to `route_versions.id`; no FK because the two tables reference each other); `enabled`; `draft_config` (NULL = no draft), `draft_comment`, `draft_updated_at`, `draft_base_version`: an unpublished draft, never routed (ADR 0010; volatile columns, they do not bump `config_state`) |
 | `route_versions` | Immutable route configurations. | unique `(route_id, version)`; `config` JSON, validated by the routing package's `parse_route_config`; `comment` |
 | `route_counters` | Persisted round-robin counter. | PK `route_id` (FK cascade); `counter` BIGINT |
-| `virtual_keys` | Gateway API keys (`kl-<public id>-<secret>`). | `public_id` unique; `token_digest` unique (SHA-256 of the full token); `previous_token_digest` + `previous_valid_until` (rotation grace period); `project_id` FK cascade; `allowed_routes`, `allowed_models` (NULL = no extra restriction); `may_use_reserve`; `expires_at`, `revoked_at`, `rotated_at`, `last_used_at` |
+| `virtual_keys` | Gateway API keys (`kl-<public id>-<secret>`). | `public_id` unique; `token_digest` unique (SHA-256 of the full token); `previous_token_digest` + `previous_valid_until` (rotation grace period); `project_id` FK cascade; `allowed_routes`, `allowed_models` (NULL = no extra restriction); `allowed_endpoints` (`chat`, `messages`, `embeddings`, `models`; NULL = all); `max_cost_micro_usd` (per-request cost ceiling; NULL = none); `may_use_reserve`; `expires_at`, `revoked_at`, `rotated_at`, `last_used_at` |
 | `limits` | `{scope, metric, window, cap, reserve}`. | `name` unique (the key that `apply` matches on); CHECK constraints: `cap >= 0`, `0 <= reserve <= cap`, and allowed values for `scope_type`, `metric`, `window_kind` and `source`; `timezone` (IANA); `reset_offset_minutes`; index `(scope_type, scope_id)` |
 | `app_settings` | Operational settings (see `docs/configuration.md`). | `key` PK, `value` JSON. Missing keys are seeded with their defaults on startup |
 | `config_state` | Single row (`id = 1`): the routing-configuration version. | `version` BIGINT, bumped in the same transaction as every routing-relevant write (see "Routing-config cache" below); not included in backups |
@@ -84,8 +84,9 @@ Routing should call `keyladder.services.models.effective_model(row)`.
 | Table | Purpose | Notable columns / constraints |
 |---|---|---|
 | `usage_entries` | **The ledger.** One row per upstream attempt (`kind = attempt`) or manual adjustment (`kind = adjustment`). | `state` (CHECK: reserved, settled, released, uncertain); every scope dimension (`project_id`, `key_id`, `provider_slug`, `credential_id`, `pool_id`, `model_id`); `uses_reserve`; `reserved_*` and `settled_*` amounts (requests, input_tokens, output_tokens, cost_micro); `usage_confidence` (observed, estimated or unknown); `lease_expires_at`, `dispatched_at`, `finished_at`. Indexes: `(<scope>, created_at)` for each scope column, `(created_at)`, `(state, lease_expires_at)`, `(request_id)` |
-| `requests` | Trace header for each client request. | `id` = server request id; `client_request_id` (a safe client-supplied `x-request-id`, which may repeat); routing `requirements` and `decision` JSON; final status, provider, model, credential, timings, tokens, cost; `retention_until`. Indexes on `created_at` and on `(project, status, provider, model) × created_at` |
-| `request_attempts` | One row per upstream attempt within a request. | unique `(request_id, ordinal)`; FK cascade to `requests`; `outcome`, `error_class`, `http_status`, `latency_ms`, `retry_after_s`, `committed_stream`, tokens |
+| `requests` | Trace header for each client request. | `id` = server request id; `client_request_id` (a safe client-supplied `x-request-id`, which may repeat); routing `requirements` and `decision` JSON; final status, provider, model, credential, timings (`total_ms`, `first_byte_ms`, `upstream_ms` = time in upstream calls, `overhead_ms` = gateway time), tokens, cost; `retention_until`. Indexes on `created_at` and on `(project, status, provider, model) × created_at` |
+| `request_attempts` | One row per upstream attempt within a request. | unique `(request_id, ordinal)`; FK cascade to `requests`; `outcome`, `error_class`, `http_status`, `latency_ms` (upstream time), `overhead_ms` (gateway time before dispatch), `retry_after_s`, `committed_stream`, tokens |
+| `trace_contents` | Opt-in captured content (`content_capture`, off by default): scrubbed request messages and response text of one trace. | PK and FK `request_id` → `requests` (cascade); `expires_at` (indexed; default created + 24 h, purged by the reconciler); `request_messages` JSON, `response_text`, `truncated`. Never backed up or exported. |
 | `deployment_health` | Circuit-breaker and health state per (credential, model). | unique `(provider_slug, credential_id, model_id)`; `state` (CHECK: closed, open, half_open); counters; `ewma_latency_ms`; `provider_ratelimit` JSON |
 | `eval_runs` | Evaluation lab runs. | `status`, `suite_version`, `config`, `summary` and `report` JSON |
 
@@ -150,20 +151,52 @@ connection handed in by `keyladder.db.migrate`. SQLite migrations use batch mode
 
 ## Backups
 
-A backup is a logical, dialect-independent zip archive (format v2):
+A backup is a logical, dialect-independent archive: an **encrypted envelope** (format v3, file extension
+`.klbak`) around a zip.
 
-- `manifest.json`: schema revision, kek id, per-table row counts, SHA-256 hashes and column kinds, plus a
-  `mac` field. The MAC is HMAC-SHA256 over the canonical manifest, keyed by
+**Envelope.**
+
+| Part | Content |
+|---|---|
+| magic | `KEYLADDER-BACKUP` followed by a NUL byte (17 bytes; a zip starts with `PK`, so an old archive is recognised) |
+| header length | 4 bytes, big-endian |
+| header | JSON, not secret: `format`, `format_version` (3), `cipher` (`AES-256-GCM`), `kdf` (`HKDF-SHA256`), `kdf_info`, a random 32-byte `salt`, a random 7-byte `nonce_prefix`, `segment_size` (65,536) and the `kek_id` of the master key |
+| segments | the zip, in 64 KiB pieces, each sealed with AES-256-GCM; the last one may be shorter |
+
+- The key is `HKDF-SHA256(master key, salt = the header's salt, info = "keyladder:backup-archive-encryption")`.
+  Each archive therefore has its own key, independent of every other key derived from the master key.
+- The nonce of segment *i* is `nonce_prefix ‖ i (4 bytes, big-endian) ‖ last-flag (1 byte)`. This is the
+  STREAM construction: a reordered, dropped, truncated or appended segment fails authentication.
+- The whole header (magic, length, JSON) is the associated data of every segment, so changing any header
+  field also fails authentication.
+- With a different master key the first segment fails, and the error names both key ids.
+
+**Inside the envelope**, the zip is the format the earlier version wrote, so the existing integrity
+checks still apply:
+
+- `manifest.json`: `format_version` 3, schema revision, kek id, per-table row counts, SHA-256 hashes and
+  column kinds, plus a `mac` field. The MAC is HMAC-SHA256 over the canonical manifest, keyed by
   `master.derive("backup-mac")`.
 - `tables/<name>.jsonl`: one JSON object per row.
 
-**Writing.** All tables are read in one read transaction. Secrets stay encrypted, and the master key is
-never included.
+Tables that are never backed up: `alembic_version` (the revision is in the manifest), `config_state`
+(runtime cache state; restore bumps it) and `trace_contents` (opt-in captured content, which has its own
+short expiry).
+
+**Writing.** All tables are read in one read transaction. Secrets stay encrypted (per secret, and again by
+the envelope), and the master key is never included. The plaintext zip is built in memory, spilling to an
+anonymous 0600 temporary file in the backup's own (0700) directory when it is larger than 64 MiB; only
+the envelope is written to the destination, which is created 0600 and never overwritten.
+
+**Retention.** `keyladder backup --keep N` deletes all but the newest N files named
+`keyladder-backup-<YYYYmmddTHHMMSSZ>.klbak` (or the format v2 `.zip`) in the directory of the new backup,
+ordered by the timestamp in the name. `pre-rotation-*` and `pre-restore-*` safety copies and files with
+other names are never deleted.
 
 **Restoring.** Restore refuses anything it cannot trust before writing:
 
-- It authenticates the manifest first, so a modified archive or one sealed with a different key is refused.
-  Pre-v2 archives are refused too.
+- It decrypts and authenticates the envelope, then authenticates the manifest, so a modified archive or
+  one sealed with a different key is refused.
 - It checks the table checksums, and checks that the configured master key decrypts the canary and every
   credential.
 - It refuses a backup with more than one owner row.
@@ -172,6 +205,11 @@ It then revokes every restored session and invalidates unused setup tokens. In *
 connection**, it drops the existing schema, migrates to the backup's revision, inserts all rows and upgrades
 to head. A failure therefore leaves the original database untouched. `--force` writes a pre-restore backup
 first.
+
+**Older archives.** Format v2 archives (a plain zip whose manifest is HMAC-authenticated, written before
+the envelope existed) still restore. The CLI prints a warning, because their table data (traces, audit
+metadata, configuration) is readable by anyone who has the file; make a new backup afterwards. Archives
+older than v2 are not authenticated and are refused.
 
 Because the format is logical, a SQLite backup can be restored into PostgreSQL (and the other way round);
 this is covered by `test_postgres_round_trip`.

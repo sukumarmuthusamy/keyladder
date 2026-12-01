@@ -27,6 +27,13 @@ First public development version. Nothing has been released yet.
     output.
   - Routing configuration is cached per process behind a database config version, so changes still apply
     on the next request in every process.
+  - Route drafts: edit, compare with the published version, dry-run ("Simulate draft") and publish with a
+    required comment and passing synthetic checks (ADR 0010). `keyladder apply` still publishes directly.
+  - `reasoning` and `exact` presets, `filters.require_capabilities`, and a per-request cost ceiling
+    (`max_cost_micro_usd`) on routes and virtual keys.
+  - Virtual keys can be scoped to endpoints (`allowed_endpoints`).
+  - Errors carry `error.retryable`; responses carry `x-keyladder-route-version`; a known model with no
+    serving credential answers `model_not_served` with what to add.
 - **Security**
   - Envelope-encrypted provider secrets, with master-key rotation.
   - Hashed virtual keys scoped to projects.
@@ -55,3 +62,19 @@ First public development version. Nothing has been released yet.
     - Gemini's "no longer available to new users" 404 is treated as a missing model.
 - **Operations:** a Docker image, a compose file with optional PostgreSQL and mock profiles, backups and
   restore, and a CLI for configuration import/export.
+  - Backups are encrypted (format v3, `.klbak`: AES-256-GCM with a per-file key derived from the master
+    key, around the HMAC-authenticated archive). Older unencrypted `.zip` backups still restore, with a
+    warning. `keyladder backup --keep N` prunes older automatic backups.
+  - [docs/operations.md](docs/operations.md): install, upgrade and rollback, backup and restore,
+    master-key rotation, monitoring, and incident runbooks.
+  - The behaviour of running streams on kill switch and key revocation is defined and tested: they finish;
+    new requests are refused.
+  - Operations eval scenarios: backup/restore into a blank instance, restart without the master key,
+    and a failed migration.
+- **Release engineering:** a release workflow for version tags (digest-pinned base images, image pushed
+  to GHCR, Trivy scan, SBOM, build-provenance and SBOM attestations, GitHub Release with sdist and
+  wheel), a manual PyPI trusted-publishing workflow, a Docker smoke-test job, a gitleaks secret scan, a
+  coverage floor and Dependabot. See [docs/release.md](docs/release.md). These workflows have not run on
+  GitHub yet.
+- ADR 0011: "verified upstream by the maintainers" (catalog `live_probe` date) is distinct from
+  "verified on this install"; amends ADR 0005.

@@ -36,8 +36,9 @@ errored (use this as a CI gate), **2** for invalid input (bad scenario file, unk
 matching scenario). A policy variant's failures are reported in the comparison and do not change the
 exit code: only the scenarios' own policy is gated.
 
-The default suite (53 scenarios plus 1 slow) took about 28 s of scenario time on the 4-CPU machine of
-the recorded run in `evals/results/`. `--check-reproducibility` and `--compare-policy` each add one more
+The default suite has 56 scenarios plus 1 slow. The recorded run in `evals/results/` (made before the
+three operations-manual scenarios were added: 53 plus 1 slow) took about 28 s of scenario time on a 4-CPU
+machine. `--check-reproducibility` and `--compare-policy` each add one more
 pass over the suite; the recorded run used neither.
 
 In the dashboard, the same runs are available under `/admin/api/evals/*` (see "Admin API" below).
@@ -126,6 +127,26 @@ this is how the malicious-upstream scenarios echo a key back.
 | `advance_clock_s` | move the fake clock first (cooldowns, windows) |
 | `continue_from` + `tool_result` | continue an earlier request's conversation: its messages, the assistant turn it got back and one tool result per tool call |
 | `gate` | which release gate the routing checks count toward (default below) |
+| `operation` | `operations` category only: an operations step that runs before the request (below) |
+
+### Operations steps
+
+A request in an `operations` scenario may start with `operation: {kind: ...}`. The step runs against the
+scenario's own throwaway gateway, through the same code an operator uses, adds its own checks
+(`operation.<request id>.*`), and leaves a running gateway behind, so the request that follows proves the
+installation still serves traffic.
+
+| `kind` | What happens | Checks |
+|---|---|---|
+| `backup_restore` | `create_backup` of the live database, gateway stopped, the archive restored into a **blank** data directory that holds only the master key, gateway started there | `backup_encrypted` (encrypted envelope, no secret, key or table data readable in the file), `restored_rows` (every table's row count) |
+| `restart_without_master_key` | gateway stopped, then started with no `KEYLADDER_MASTER_KEY` and no key file, then started with the key | `startup_refused` (`master_key_missing`), `data_untouched` (database files byte-identical, no key generated) |
+| `failed_migration` | gateway stopped; `migrate.upgrade` runs with one extra revision that creates a table, deletes every virtual key and raises; gateway started again | `upgrade_failed`, `revision_unchanged`, `rolled_back` (no new table, every key still there) |
+
+The three scenarios that use them are `operations.backup-restore` (which also shows that a restore keeps
+the spent daily budget), `operations.missing-master-key` and `operations.failed-migration`. Database
+crashes, reconciler crashes and cancelled streams are covered by pytest
+(`tests/integration/test_recovery_and_deadlines.py`, `test_lease_loss.py`, `test_streaming.py`) because
+they need fault injection inside a single request.
 
 ### Expectations
 
@@ -257,6 +278,13 @@ client requests per run counting concurrency and every pass (400 otherwise). A r
 `running` by a restart is marked `error` ("interrupted") on the next read. The server reads scenarios
 from `evals/scenarios` of the working directory or the source checkout; a wheel install without that
 directory reports `available: false`.
+
+**Scenarios are files, by design.** There is no API to create, edit or delete datasets, cases or
+scenarios; `GET /evals/scenarios` is read-only. A scenario is a versioned fixture that is reviewed in a
+pull request, validated by `keyladder eval validate`, gated in CI and identified in every report by
+`id@version` and a content digest. Editing one through the dashboard would let the expectations of a
+release gate change without review, and would make a report impossible to reproduce from the
+repository. To add or change a case, edit `evals/scenarios/<category>/*.yaml` and bump `version`.
 
 ## Limitations
 

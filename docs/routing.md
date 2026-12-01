@@ -19,7 +19,7 @@ for line in p.explain():
 
 Highest first. Nothing lower in the list can widen what a higher step allowed.
 
-1. **Hard security constraints.** These are the kill switch, key route/model scope, credential
+1. **Hard security constraints.** These are the kill switch, key endpoint/route/model scope, credential
    allowed-projects and allowed-models, and the paid-usage master switch.
 2. **Route resolution.** `model` is matched in this order:
    1. an **alias** (an owner route, or a built-in preset);
@@ -28,7 +28,9 @@ Highest first. Nothing lower in the list can widen what a higher step allowed.
       `openai/gpt-oss-120b`, which Groq and Hugging Face both serve. To remove ambiguity, write
       `groq/openai/gpt-oss-120b`.
 
-   Anything else returns `model_not_found`. A concrete model is a **pin**: only that model's
+   Anything else returns `model_not_found`, or `model_not_served` when the name is a known model
+   (catalog or owner-added) that no enabled credential serves; its message says what is missing, e.g.
+   "add a groq credential". A concrete model is a **pin**: only that model's
    deployments are candidates, with no fallback to another model.
 3. **Candidate expansion.** Targets are expanded in the order they are listed. Within a target,
    deployments are ordered by the total order
@@ -160,14 +162,21 @@ Every strategy is deterministic for a given snapshot, `seed` and counter.
     {"model": "google/gemma-4-31b-it:free"},
     {"provider": "groq"}
   ],
-  "filters": {"free_only": true, "min_quality_tier": null, "providers_allow": null, "providers_deny": []},
+  "filters": {
+    "free_only": true,
+    "min_quality_tier": null,
+    "providers_allow": null,
+    "providers_deny": [],
+    "require_capabilities": []
+  },
   "max_attempts": 4,
   "deadline_ms": 60000,
   "allow_model_fallback": true,
   "allow_paid_fallback": false,
   "unknown_capability": "reject",
   "retry_uncertain": false,
-  "stream_first_byte_timeout_ms": 30000
+  "stream_first_byte_timeout_ms": 30000,
+  "max_cost_micro_usd": null
 }
 ```
 
@@ -178,8 +187,25 @@ Every strategy is deterministic for a given snapshot, `seed` and counter.
 * `allow_model_fallback: false` keeps only the first eligible model's deployments. The others get
   `model_fallback_disabled`. "First eligible" ignores transient state: while the first model cools
   down, the plan is empty rather than switching models.
+* `filters.require_capabilities` lists capabilities every candidate must have, whatever the request
+  asks for (`chat`, `streaming`, `tools`, `tool_choice`, `parallel_tools`, `json_object`, `json_schema`,
+  `vision`, `reasoning`, `embeddings`, `assistant_prefill`). They are checked like the request's own
+  requirements, so `unknown_capability` applies to them too.
+* `max_cost_micro_usd` is a per-request cost ceiling: a paid candidate whose estimated maximum cost is
+  above it is rejected with `cost_ceiling_exceeded`. A virtual key can carry its own ceiling; the lower
+  one applies. Free deployments are never affected. See [quotas.md](quotas.md#limits).
 * `retry_uncertain: true` allows fallback after a `read_timeout`. Be aware that the first provider
   may already have processed and billed that request.
+
+### Drafts and publishing
+
+Owner routes are versioned. In the dashboard you edit a **draft**, which never affects traffic, compare
+it with the published version, dry-run it with "Simulate draft" (`POST /admin/api/simulate` with
+`route_config`), and publish it with a comment. Publishing validates the draft and runs synthetic checks
+(plain chat, tools, strict JSON, stream); it is refused when none finds an eligible candidate, and each
+check says why. Rollback points the route at any earlier version. `keyladder apply`, `POST /routes` and
+`PATCH /routes/{id}` with `config` publish directly. Details in [api.md](api.md) and
+[ADR 0010](adr/0010-route-drafts-and-publishing.md).
 
 ### Built-in presets
 
@@ -192,6 +218,12 @@ An owner route with the same name replaces the preset.
 | `fast` | Strategy `latency`. |
 | `cheap` | Strategy `cost`. |
 | `reliable` | Strategy `reliability`. |
+| `reasoning` | Strategy `priority`, `filters.require_capabilities: ["reasoning"]`: only models with documented (or verified) reasoning support. |
+| `exact` | Strategy `priority`, `filters.require_capabilities: ["json_schema"]`, `unknown_capability: "reject"`: strict structured output. It never falls back to a model without documented `json_schema` support, even when the gateway policy allows unknown capabilities. |
+
+The blueprint called these profiles `agent-fast`, `agent-balanced`, `agent-deep` and `agent-exact`. The
+presets keep the existing one-word names (`fast`, `auto`, `reasoning`, `exact`); see
+[ADR 0010](adr/0010-route-drafts-and-publishing.md).
 
 ### Example: the strict multi-key ladder
 
@@ -226,6 +258,7 @@ Each rejected candidate carries one or more of the following codes.
 | `free_only` | A free-only route or override excluded a paid deployment. |
 | `quality_below_floor` | The model's `quality_tier` is below the route minimum, or unknown. |
 | `paid_disabled` / `credential_paid_not_allowed` / `price_unknown` | The paid-usage rules above failed. |
+| `cost_ceiling_exceeded` | A paid candidate's estimated maximum cost is above the route's or the key's `max_cost_micro_usd`. |
 | `paid_fallback_not_allowed` | A free candidate exists and the route did not allow paid fallback. |
 | `model_fallback_disabled` | The route or override disabled model fallback. |
 | `circuit_open` / `circuit_half_open_busy` | The circuit breaker excludes the deployment. |
@@ -237,6 +270,7 @@ Some failures apply to the whole plan rather than to a candidate. They appear as
 | Code | Meaning |
 |---|---|
 | `model_not_found` | `model` matched no alias and no model. |
+| `model_not_served` | `model` is a known model that no deployment serves (no credential for its provider, not assigned to one, or disabled). |
 | `route_not_allowed_for_key` | The alias is not in the key's `allowed_routes`. |
 | `kill_switch` | The gateway kill switch is engaged. |
 | `no_eligible_candidates` | Every candidate was rejected. |

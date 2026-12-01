@@ -48,3 +48,10 @@ Out of scope:
 - denial of service from a client that already holds a valid virtual key and stays within its limits.
 
 The design and its known limitations are described in [docs/security/threat-model.md](docs/security/threat-model.md).
+
+## If you run Keyladder and something went wrong
+
+Incident runbooks for operators (a leaked provider key, a leaked virtual key, a stolen dashboard
+session, unexpected spend, data loss or corruption, a compromised provider, a dependency advisory) are
+in [docs/operations.md](docs/operations.md#incident-runbooks). Each starts with the step that stops the
+damage. How to verify a release image and its SBOM and provenance: [docs/release.md](docs/release.md#verifying-a-release).

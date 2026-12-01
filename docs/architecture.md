@@ -1,6 +1,6 @@
 # Keyladder architecture
 
-Status: baseline v0.1 (design freeze for the first implementation pass). Changes go through an ADR in `docs/adr/`.
+Status: baseline v0.1, kept in sync with the code (package layout, CLI and observability last checked on 2026-11-30). Design changes go through an ADR in `docs/adr/`.
 
 ## 1. Shape of the system
 
@@ -47,31 +47,60 @@ client (OpenAI SDK, LangChain, agent, CLI)
 
 ```
 src/keyladder/
-  app.py               FastAPI factory, middleware, static mount, lifespan (migrations, reconciler)
+  app.py               FastAPI factory, middleware, static mount, lifespan (migrations, master key, reconciler)
+  runtime.py           opens the database, migrates, loads and verifies the master key (CLI and server)
   settings.py          env/bootstrap configuration (pydantic-settings), single source of precedence
-  cli.py               `keyladder` command (serve, init, migrate, apply, export, backup, restore,
-                       rotate-master-key, mock-upstream, eval, reset-owner)
+  build_info.py        build commit and served protocols for GET /version
+  cli.py               the `keyladder` command (see below)
   errors.py            stable error codes + OpenAI/Anthropic error envelopes
-  clock.py             injectable clock (tests use a fake clock)
-  db/                  SQLAlchemy models, session factory, dialect helpers, alembic migrations
-  security/            crypto (envelope encryption), passwords, sessions, csrf, virtual keys, redaction
-  catalog/             provider profiles + model capability registry (bundled YAML, versioned)
-  providers/           adapter interface, openai_compat adapter, anthropic adapter, mock adapter, plugin loader
-  protocol/            request/response models for /v1 (OpenAI chat, Anthropic messages), SSE codec, translation
-  routing/             requirements, candidate builder, filters, strategies, engine, health/circuit breaker
-  quota/               limit resolution, admission (reserve), settlement, lease expiry, owner resolution,
-                       cost estimation: every write to the usage ledger
-  services/            inference pipeline, reconciler loop (services/reconciler.py, which calls
-                       quota.admission.expire_leases), config apply, credentials, backups, traces
-  observability/       traces, attempts, metrics, logging config (allowlist redaction)
-  api/                 routers: v1 (data plane), admin (control plane), health
-  evals/               scenario fixtures, runner, report rendering
+  clock.py, ids.py     injectable clock (tests use a fake clock); ULID ids
+  db/                  SQLAlchemy models, engine/session factory, dialect types, transactions,
+                       routing-config version (config_version.py), Alembic migrations (migrate.py)
+  security/            envelope encryption and the master key, passwords (Argon2id), sessions, CSRF,
+                       virtual keys, login throttling, redaction, local-peer rules, file permissions,
+                       server lock
+  catalog/             bundled provider profiles and model seed (providers.yaml, models.yaml), the loader
+                       (registry.py), capability vocabulary, pricing, egress (base-URL) rules
+  providers/           adapter interface (base.py), openai_compat and anthropic adapters, the guarded HTTP
+                       client (http.py), adapter registry with the opt-in plugin loader (registry.py; the
+                       `mock` adapter type is openai_compat pointed at the bundled mock upstream)
+  protocol/            /v1 request/response models (OpenAI chat, Anthropic messages), SSE codec, token
+                       estimates, protocol errors
+  routing/             requirements, route config and presets, snapshot types, engine (candidates, filters,
+                       strategies, plan), health and circuit breaker
+  quota/               limit windows, usage reads, admission (reserve, settle, release, mark uncertain,
+                       leases, owner resolve): every write to the usage ledger
+  services/            inference pipeline (inference*.py), snapshots, reconciler, config apply/export,
+                       credentials, providers, models, limits, routes and publishing, owner, audit, traces,
+                       backups, master-key rotation, catalog sync, live checks, demo data, simulator
+  observability/       logging configuration: one stderr handler, key=value format, allowlist redaction
+  api/                 routers: v1 (data plane), admin/* (control plane), health; middleware, dependencies
+  evals/               evaluation lab: scenario schema and loader, isolated gateways, scripted upstream,
+                       runner, operations steps, checks, metrics, reports, admin API
   mock_upstream/       standalone fake provider server with scripted failure injection
-  static/app/          built dashboard (generated, not committed)
+  static/app/          built dashboard (generated by `npm run build`, not committed)
 web/                   dashboard source (React + Vite + TypeScript)
-tests/                 unit, integration, concurrency, security, contract, e2e
-evals/scenarios/       versioned evaluation scenarios (YAML)
+tests/                 unit, integration, concurrency, security, contract, packaging (Playwright e2e: web/e2e)
+evals/scenarios/       versioned evaluation scenarios (YAML), one directory per category
+benchmarks/            the comparison benchmark (`keyladder bench`; not part of the wheel)
 ```
+
+The CLI (`keyladder --help`):
+
+| Command | Purpose |
+|---|---|
+| `serve [--demo]` | run the gateway (migrates on start unless `KEYLADDER_AUTO_MIGRATE=false`) |
+| `migrate` | upgrade the schema to the newest revision (forward only) |
+| `reset-owner` | print a one-time link that creates or resets the owner (local access) |
+| `apply FILE`, `export` | apply / export the non-secret YAML configuration |
+| `backup [--keep N]`, `restore FILE [--force]` | encrypted backups and atomic restore |
+| `rotate-master-key` | re-wrap every credential under a new master key |
+| `demo --remove` | remove demo data |
+| `live-check [--probe]` | check real credentials; with `--probe`, verify capabilities with tiny calls |
+| `eval list / validate / run` | the evaluation lab |
+| `bench` | the comparison benchmark (source checkout only) |
+| `mock-upstream` | the scripted fake provider |
+| `version` | print the version |
 
 Boundary rules (enforced by an import-linter style test):
 - `providers/*` must not import `api/*`, `db/*`, or `quota/*`. Adapters receive a decrypted secret and a
@@ -183,4 +212,61 @@ Streaming commits on the first byte forwarded to the client.
   login throttling, idle and absolute expiry.
 - No arbitrary upstream URLs from requests. Custom endpoints are owner-configured; private/loopback
   addresses are refused unless the endpoint is explicitly marked local (e.g. Ollama).
-- Logs use an allowlist of fields; prompts/responses are never stored unless the owner enables content capture.
+- Logs use an allowlist of fields. Traces hold routing metadata, never prompts or responses; storing
+  content is a separate, opt-in setting (`content_capture`, see `docs/configuration.md`).
+
+## 8. Observability (what exists)
+
+- **Request traces** (`requests`) and **attempts** (`request_attempts`): one trace per data-plane request
+  with the routing decision (plan, every rejection reason, admission results), status, error code,
+  tokens and cost; one attempt row per upstream call with its outcome or error class. Written by
+  `services/traces.py`, kept `trace_retention_days` (default 14), read through `/admin/api/traces` and
+  exported as JSON Lines (`/admin/api/traces/export`, metadata only). Never prompts, responses or secrets.
+- **Timings** on every trace: `total_ms` (request start to outcome), `first_byte_ms` (streams),
+  `upstream_ms` (sum of the dispatched attempts' upstream time) and `overhead_ms` (`total_ms - upstream_ms`:
+  the gateway's own time). Every attempt has `latency_ms` (its upstream time) and `overhead_ms` (gateway
+  time before dispatch: admission, egress check, secret decrypt, request build).
+- **Latency metrics**: `GET /admin/api/usage/latency` computes nearest-rank p50/p95 of total latency,
+  upstream time and overhead over a window (default the last 24 h) from the traces, overall and per
+  provider (busiest first), per model and per deployment (credential x model, from the attempts). The
+  dashboard shows the headline numbers and top providers on Overview and the per-deployment table on
+  Health. There is no Prometheus/OpenTelemetry exporter; these are computed on request from the database.
+- **Captured content** (`trace_contents`, opt-in `content_capture`, off by default): scrubbed request
+  messages and response text per trace with a short retention of its own (24 h by default), purged by the
+  reconciler and by `POST /admin/api/content/purge`. See `docs/configuration.md#content-capture`.
+- **Usage ledger** (`usage_entries`): the source of truth for usage and spend, read through
+  `/admin/api/usage/*` and `/admin/api/ledger/uncertain`.
+- **Deployment health** (`deployment_health`): cooldowns, circuit state and a latency EWMA per credential
+  and model (used by the `latency` routing strategy), read through `/admin/api/health/deployments`.
+  Capability probes (`POST /admin/api/models/{id}/probe`, the engine of `keyladder live-check --probe`)
+  record verified/unsupported capability states on the model.
+- **Audit events** (`audit_events`): every management change with actor and request id, kept
+  `audit_retention_days` (default 90), read and exported through `/admin/api/audit*`.
+- **Logs**: `observability/logging.py` configures one stderr handler, `<time> <LEVEL> <logger>: <message>
+  key=value …`, with only allowlisted structured fields (`security/redaction.py`) and an `event=` name on
+  the operationally relevant lines.
+- **Health endpoints**: `/health/live`, `/health/ready` (database reachable) and `/version` (semantic
+  version, the build's git commit when known, and the served protocols).
+
+What to watch, and the alerts worth having, are in [`operations.md`](operations.md#monitoring).
+
+## 9. Design documents
+
+The blueprint asked for a set of design artifacts. They are merged into the documents that are kept
+current with the code, rather than kept as separate files:
+
+| Blueprint artifact | Where it lives |
+|---|---|
+| PRD (goals, users, journeys) | `README.md` (what and why, quick start) and §1 of this document |
+| Architecture | this document; decisions in `docs/adr/` |
+| ERD / data model | [`data-model.md`](data-model.md) (tables, keys, lifecycle, migrations, backups) |
+| API contract | [`api.md`](api.md) and the generated [`openapi.json`](../openapi.json) |
+| Routing schema | [`routing.md`](routing.md) (route config fields, presets, strategies, reason codes) |
+| Budget accounting | [`quotas.md`](quotas.md) and ADR 0004 |
+| Provider matrix | [`providers.md`](providers.md), [`compatibility.md`](compatibility.md), [`live-validation-results.md`](live-validation-results.md) |
+| Threat model, OWASP API Top 10 mapping | [`security/threat-model.md`](security/threat-model.md) |
+| Evaluation plan, release gates | [`evaluation.md`](evaluation.md) (metrics and gates), [`benchmarks.md`](benchmarks.md) |
+| OPERATIONS (runbooks) | [`operations.md`](operations.md) |
+| Release process, RELEASE_GATES for shipping | [`release.md`](release.md) |
+| Known limitations | `security/threat-model.md` ("Residual risks"), `quotas.md` ("What the gateway cannot see"), the limitations sections of `evaluation.md` and `benchmarks.md` |
+| OPEN_QUESTIONS | none kept as a file: a question that gets decided becomes an ADR; known gaps are in the limitations above |

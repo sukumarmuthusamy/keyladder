@@ -22,15 +22,36 @@ Requirements:
 - Node.js 22.12 or newer (for the dashboard).
 
 ```bash
-uv sync
+uv sync --locked
 cd web && npm ci && npm run build && cd ..
 uv run keyladder serve --demo
 ```
 
+`--locked` installs exactly the versions in `uv.lock` (the same as CI and the Docker image) and fails if
+the lock file is out of date, instead of silently re-resolving.
+
 `--demo` seeds mock providers, so the dashboard and the `/v1` API work without any provider account.
 Open the URL printed in the console and use the one-time setup token shown there.
 
-On Windows, the same commands work in PowerShell.
+On Windows, the commands above work in PowerShell 7 (`pwsh`). Windows PowerShell 5.1, the version built
+into Windows 10 and 11, rejects `&&`. There, separate the commands with `;` (it does not stop at a failing
+command, so check each one's output):
+
+```powershell
+uv sync --locked
+cd web; npm ci; npm run build; cd ..
+uv run keyladder serve --demo
+```
+
+Or use the helper script, which works in both versions and stops at the first failure:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 bootstrap   # uv sync --locked and npm ci
+powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 web         # build the dashboard
+uv run keyladder serve --demo
+```
+
+(With PowerShell 7, `pwsh scripts/dev.ps1 <target>` does the same.)
 
 ## Checks
 
@@ -111,8 +132,9 @@ Provider facts in `src/keyladder/catalog/` (limits, capabilities, prices) change
 update one:
 
 - link the provider documentation you used;
-- set the capability state honestly: `documented` if it comes from docs, `verified` only after you
-  tested it against the real API.
+- set the capability state honestly: `documented` if it comes from docs, `verified` only after a
+  `keyladder live-check --probe` run passed against the real API, recorded with the model's
+  `live_probe` date ([ADR 0011](docs/adr/0011-verified-upstream-vs-on-this-install.md)).
 
 Prices and free-tier limits must have a source and a date.
 
