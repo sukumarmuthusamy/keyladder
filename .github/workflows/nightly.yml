@@ -16,8 +16,8 @@ jobs:
     name: Full eval suite and benchmark
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
           enable-cache: true
@@ -34,7 +34,7 @@ jobs:
       - name: Benchmark
         if: always()
         run: uv run keyladder bench --iterations 1000 --out bench-results
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: nightly-eval-${{ github.run_id }}
