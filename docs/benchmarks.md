@@ -6,7 +6,7 @@
 > model quality.
 
 Code: `benchmarks/run.py` (driver and scoring), `benchmarks/naive_router.py` (the naive reference
-client). Recorded result: `benchmarks/results/2026-11-28-07e6f35c.{json,md}` (the earlier
+client). Recorded result: `benchmarks/results/2026-12-01-675d5d44.{json,md}` (the earlier
 `2026-11-27-383dd414` run, from before the snapshot cache, is kept for comparison).
 
 ## What is compared
@@ -63,7 +63,7 @@ file shows exactly what each setup did, so the scoring can be re-judged.
 ## Results (recorded run)
 
 Environment: Python 3.13.18 (CPython), Linux x86_64, 4 CPUs, SQLite 3.53.1, Keyladder 0.1.0.dev0 at git
-`07e6f35c9cd7` (clean tree), 2026-11-28.
+`675d5d440d3f` (clean tree), 2026-12-01.
 
 | Metric | direct | naive ordered fallback | Keyladder |
 |---|---|---|---|
@@ -94,11 +94,17 @@ Added latency vs direct, 1,000 iterations after 50 warm-up iterations:
 
 | Setup | n | p50 | p95 | p99 | mean | stdev | IQR | max |
 |---|---|---|---|---|---|---|---|---|
-| naive | 1000 | -0.046 ms | 0.102 ms | 0.264 ms | -0.059 ms | 0.176 ms | 0.151 ms | 2.803 ms |
-| Keyladder | 1000 | 15.159 ms | 21.837 ms | 28.684 ms | 15.844 ms | 2.94 ms | 1.898 ms | 32.233 ms |
+| naive | 1000 | -0.049 ms | 0.159 ms | 0.499 ms | -0.076 ms | 0.281 ms | 0.191 ms | 2.405 ms |
+| Keyladder | 1000 | 18.121 ms | 28.491 ms | 36.134 ms | 19.533 ms | 4.759 ms | 5.312 ms | 73.637 ms |
 
-Absolute wall time per healthy request: direct p50 0.675 ms, naive 0.565 ms, Keyladder 15.779 ms (p95
-22.567 ms, p99 29.126 ms).
+Absolute wall time per healthy request: direct p50 0.787 ms, naive 0.736 ms, Keyladder 18.883 ms (p95
+29.617 ms, p99 37.198 ms).
+
+This machine is a shared cloud container, and its timing moves between runs. On the same day, three runs of
+this benchmark (two of 1,000 iterations, one of 300) measured Keyladder's added p50 at 18 to 26 ms, and the
+older commit `07e6f35c`, which measured 15.2 ms on 2026-11-28 on a different container, measured 24.9 ms
+here. Compare runs only when they come from the same machine in the same session, as the snapshot-cache
+comparison below does.
 
 Before and after the routing-snapshot cache, on the same machine, with runs alternated (1,000 iterations,
 50 warm-up each; "before" is commit `c1ae9a2`, "after" is the snapshot-cache commit `959c622`). The four

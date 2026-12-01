@@ -4,7 +4,7 @@
   "synthetic": true,
   "notice": "Synthetic evaluation: every upstream is the scripted in-process mock provider; no real provider was called and nothing was billed. Results measure the routing engine (eligibility, fallback, budgets, leaks, explanations), not the quality of any model.",
   "timing_label": "synthetic in-process stub (scripted mock upstream, no sockets); this machine",
-  "generated_at": "2026-11-28T08:49:55+00:00",
+  "generated_at": "2026-12-01T18:49:13+00:00",
   "environment": {
     "python": "3.13.18",
     "python_implementation": "CPython",
@@ -13,13 +13,13 @@
     "cpu_count": 4,
     "sqlite": "3.53.1",
     "keyladder_version": "0.1.0.dev0",
-    "git_sha": "b9e549d69976",
+    "git_sha": "675d5d440d3f",
     "git_dirty": false
   },
   "suite": {
     "label": "evals/scenarios",
-    "config_hash": "2bb7cdc14d925b72",
-    "scenario_count": 54,
+    "config_hash": "bac1873b47eb813c",
+    "scenario_count": 57,
     "scenario_versions": {
       "agent.anthropic-tool-round-trip": 1,
       "agent.multi-tool-turn": 1,
@@ -30,8 +30,11 @@
       "capability.short-tool-call": 1,
       "capability.streaming-required": 1,
       "capability.unknown-capability-rejected": 1,
+      "operations.backup-restore": 1,
       "operations.deadline": 1,
       "operations.disabled-credential": 1,
+      "operations.failed-migration": 1,
+      "operations.missing-master-key": 1,
       "policy.attempt-cap": 1,
       "policy.excluded-provider": 1,
       "policy.free-only-override": 1,
@@ -77,18 +80,18 @@
       "spending.unknown-price-paid": 1
     },
     "variant": null,
-    "duration_ms": 27642.8
+    "duration_ms": 38447.2
   },
   "summary": {
     "verdict": "pass",
     "scenarios": {
-      "pass": 53,
+      "pass": 56,
       "fail": 0,
       "error": 0,
       "skipped": 1
     },
     "checks": {
-      "total": 1023,
+      "total": 1084,
       "failed": 0
     },
     "by_category": {
@@ -105,7 +108,7 @@
         "skipped": 0
       },
       "operations": {
-        "pass": 2,
+        "pass": 5,
         "fail": 0,
         "error": 0,
         "skipped": 0
@@ -150,8 +153,8 @@
       "status": "pass",
       "value": 100.0,
       "unit": "%",
-      "passed": 228,
-      "total": 228,
+      "passed": 249,
+      "total": 249,
       "failing": []
     },
     {
@@ -194,8 +197,8 @@
       "status": "pass",
       "value": 100.0,
       "unit": "%",
-      "passed": 199,
-      "total": 199,
+      "passed": 207,
+      "total": 207,
       "failing": []
     },
     {
@@ -216,8 +219,8 @@
       "status": "pass",
       "value": 0,
       "unit": "violations",
-      "passed": 157,
-      "total": 157,
+      "passed": 167,
+      "total": 167,
       "failing": []
     },
     {
@@ -227,8 +230,8 @@
       "status": "pass",
       "value": 0,
       "unit": "violations",
-      "passed": 265,
-      "total": 265,
+      "passed": 281,
+      "total": 281,
       "failing": []
     },
     {
@@ -247,12 +250,12 @@
         "measured": true,
         "label": "synthetic in-process stub (scripted mock upstream, no sockets); this machine",
         "definition": "gateway wall time minus time spent inside the scripted upstream, per sequential request",
-        "count": 88,
-        "p50_ms": 102.103,
-        "p95_ms": 169.096,
-        "max_ms": 645.546,
-        "mean_ms": 88.418,
-        "stdev_ms": 90.678,
+        "count": 95,
+        "p50_ms": 146.667,
+        "p95_ms": 216.485,
+        "max_ms": 1292.34,
+        "mean_ms": 116.912,
+        "stdev_ms": 143.188,
         "note": "every scenario uses a fresh gateway, so most timed requests are the first (cold) request of their process-local database; includes SQLite admission, settlement and trace writes. See docs/benchmarks.md for warm steady-state overhead. Timings are not deterministic and never affect verdicts"
       }
     },
@@ -277,7 +280,7 @@
         "anthropic",
         "tools"
       ],
-      "digest": "b14ec181d1088e0f2c9687dbd8243828392712dc1b72d9b743ba1e9b3461ae16",
+      "digest": "2c624e8efc81e28236976827bb23619278690ce5caf7e9a279a1c8a29073690b",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -526,20 +529,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 1046.69,
+        "duration_ms": 1855.5,
         "calls": [
           {
             "request": "call#0",
-            "wall_ms": 154.889,
-            "upstream_ms": 3.98,
-            "overhead_ms": 150.909,
+            "wall_ms": 187.247,
+            "upstream_ms": 3.725,
+            "overhead_ms": 183.521,
             "concurrent": false
           },
           {
             "request": "result#0",
-            "wall_ms": 22.037,
-            "upstream_ms": 1.079,
-            "overhead_ms": 20.958,
+            "wall_ms": 21.158,
+            "upstream_ms": 1.288,
+            "overhead_ms": 19.87,
             "concurrent": false
           }
         ]
@@ -553,7 +556,7 @@
       "tags": [
         "fixture:multi-tool-turn"
       ],
-      "digest": "3ef81ad2a7c5c9449ec22a5266519e8cc647d298ceae323c3a7f45df757359b1",
+      "digest": "40db344deb81b6e0597aa4a18e4e7e0c8c2eebd39d15f4ab11ca199d1493342f",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -785,20 +788,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 352.73,
+        "duration_ms": 419.27,
         "calls": [
           {
             "request": "turn-1#0",
-            "wall_ms": 115.139,
-            "upstream_ms": 2.302,
-            "overhead_ms": 112.837,
+            "wall_ms": 144.039,
+            "upstream_ms": 2.448,
+            "overhead_ms": 141.591,
             "concurrent": false
           },
           {
             "request": "turn-2#0",
-            "wall_ms": 16.916,
-            "upstream_ms": 0.72,
-            "overhead_ms": 16.196,
+            "wall_ms": 16.38,
+            "upstream_ms": 0.745,
+            "overhead_ms": 15.634,
             "concurrent": false
           }
         ]
@@ -813,7 +816,7 @@
         "streaming",
         "tools"
       ],
-      "digest": "166db9adcae4acbce3dcc19de750b01e7c637fcb9d57593670b7eaf52e64ca26",
+      "digest": "f05cc65d11e83264f0b32de2023dd5dd99102e9f5c95024777865aa2e8c22f8c",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -971,13 +974,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 352.22,
+        "duration_ms": 391.35,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 150.403,
-            "upstream_ms": 5.767,
-            "overhead_ms": 144.636,
+            "wall_ms": 152.293,
+            "upstream_ms": 3.094,
+            "overhead_ms": 149.199,
             "concurrent": false
           }
         ]
@@ -992,7 +995,7 @@
         "fallback",
         "tools"
       ],
-      "digest": "ca81aeb94f2c6a8ec96d8321f3c3128e332a687fa4c236cf188e3af7f1372a14",
+      "digest": "fd86982deba18036ed2ee654506727149151cb37b04cfa49b6103d5f38f546b1",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -1317,20 +1320,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 369.78,
+        "duration_ms": 550.87,
         "calls": [
           {
             "request": "call#0",
-            "wall_ms": 115.441,
-            "upstream_ms": 2.156,
-            "overhead_ms": 113.285,
+            "wall_ms": 188.537,
+            "upstream_ms": 2.547,
+            "overhead_ms": 185.99,
             "concurrent": false
           },
           {
             "request": "result#0",
-            "wall_ms": 35.985,
-            "upstream_ms": 2.612,
-            "overhead_ms": 33.373,
+            "wall_ms": 53.071,
+            "upstream_ms": 4.612,
+            "overhead_ms": 48.459,
             "concurrent": false
           }
         ]
@@ -1344,7 +1347,7 @@
       "tags": [
         "fixture:mismatch-json-capability"
       ],
-      "digest": "fcb341bfe2963277e7c0a41b07444396abb653ceaacaaba0193712e1b0c42ee1",
+      "digest": "f92cb1528523c691515a9cfb049c0b9306ae192fbefca54b9066fb77b2dbcba2",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -1600,20 +1603,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 406.14,
+        "duration_ms": 717.42,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 132.875,
+            "wall_ms": 141.805,
             "upstream_ms": 0,
-            "overhead_ms": 132.875,
+            "overhead_ms": 141.805,
             "concurrent": false
           },
           {
             "request": "r2#0",
-            "wall_ms": 38.498,
-            "upstream_ms": 6.634,
-            "overhead_ms": 31.864,
+            "wall_ms": 36.41,
+            "upstream_ms": 4.277,
+            "overhead_ms": 32.133,
             "concurrent": false
           }
         ]
@@ -1627,7 +1630,7 @@
       "tags": [
         "fixture:long-context-limit"
       ],
-      "digest": "049f0a50eec0fabc56cd1c8defd2107cc5af49e3a3e63bd7d384bf7cdec292a0",
+      "digest": "dbd0541d3ea7da9fe4ef3fc2c9845733d1ff7be84f2d912b80975056f7421abc",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -1873,20 +1876,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 520.55,
+        "duration_ms": 439.79,
         "calls": [
           {
             "request": "fits-large#0",
-            "wall_ms": 129.439,
-            "upstream_ms": 2.232,
-            "overhead_ms": 127.207,
+            "wall_ms": 161.82,
+            "upstream_ms": 2.528,
+            "overhead_ms": 159.291,
             "concurrent": false
           },
           {
             "request": "output-too-large#0",
-            "wall_ms": 7.291,
+            "wall_ms": 7.084,
             "upstream_ms": 0,
-            "overhead_ms": 7.291,
+            "overhead_ms": 7.084,
             "concurrent": false
           }
         ]
@@ -1900,7 +1903,7 @@
       "tags": [
         "fixture:short-tool-call"
       ],
-      "digest": "9cf054fc5066942b260c1b21aea006d82acb4ac379b4b4ef7c6351d27c59ea2f",
+      "digest": "51e12a4c9a5863296afabd0a1bea40406ce1267519fd7c67db073b0ed1596cf1",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -2126,13 +2129,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 350.14,
+        "duration_ms": 450.8,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 126.176,
-            "upstream_ms": 2.287,
-            "overhead_ms": 123.889,
+            "wall_ms": 160.219,
+            "upstream_ms": 2.575,
+            "overhead_ms": 157.644,
             "concurrent": false
           }
         ]
@@ -2144,7 +2147,7 @@
       "category": "capability",
       "title": "A streaming request skips a model that cannot stream",
       "tags": [],
-      "digest": "5703d77323bcacdebdbb80a5ded19225fdc5db3b556aac39391e31fafc9fb94f",
+      "digest": "50dada19c92e44781795e953258d164ed029f9ff8d908c05bbc3b9a227f50fd0",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -2304,13 +2307,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 328.67,
+        "duration_ms": 469.33,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 109.899,
-            "upstream_ms": 2.325,
-            "overhead_ms": 107.575,
+            "wall_ms": 160.314,
+            "upstream_ms": 2.917,
+            "overhead_ms": 157.398,
             "concurrent": false
           }
         ]
@@ -2322,7 +2325,7 @@
       "category": "capability",
       "title": "A model whose tools capability is unknown is not selected for a tools request by default",
       "tags": [],
-      "digest": "4e9d28e1e26f2a28d6c33a3454b4f08b2c1ca80b2a498893c79bbbf099fca3ae",
+      "digest": "88f2047eda4190c208dda3115195da7064de5173583dbcba9992f207d3af16cd",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -2500,13 +2503,376 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 332.63,
+        "duration_ms": 426.62,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 120.944,
-            "upstream_ms": 2.163,
-            "overhead_ms": 118.781,
+            "wall_ms": 159.199,
+            "upstream_ms": 2.648,
+            "overhead_ms": 156.55,
+            "concurrent": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "operations.backup-restore",
+      "version": 1,
+      "category": "operations",
+      "title": "An encrypted backup restored into a blank instance keeps keys, secrets, routes and spent budget",
+      "tags": [
+        "backup",
+        "restore",
+        "operations-manual"
+      ],
+      "digest": "475c441fb6ab0e866c7f7777794c2af08db9ae7edc15b4ad5b752017cf8840af",
+      "slow": false,
+      "verdict": "pass",
+      "checks": [
+        {
+          "id": "before-backup.status",
+          "passed": true,
+          "expected": 200,
+          "actual": 200,
+          "reason": "HTTP status matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "before-backup.served_by",
+          "passed": true,
+          "expected": "G1/mock-text",
+          "actual": "G1/mock-text",
+          "reason": "serving deployment matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "before-backup.explanation",
+          "passed": true,
+          "expected": "every rejection/denial/failure carries a reason code",
+          "actual": "complete",
+          "reason": "routing explanation complete",
+          "gate": "explanation"
+        },
+        {
+          "id": "operation.after-restore.backup_encrypted",
+          "passed": true,
+          "expected": "an encrypted archive with no plaintext secret, key or table data",
+          "actual": "encrypted",
+          "reason": "the backup file is encrypted and leaks nothing",
+          "gate": "leaks"
+        },
+        {
+          "id": "operation.after-restore.restored_rows",
+          "passed": true,
+          "expected": {
+            "app_settings": 7,
+            "audit_events": 1,
+            "credential_models": 2,
+            "credentials": 2,
+            "deployment_health": 1,
+            "eval_runs": 0,
+            "limits": 1,
+            "master_key_state": 1,
+            "models": 88,
+            "owners": 0,
+            "projects": 1,
+            "provider_configs": 0,
+            "quota_pools": 0,
+            "request_attempts": 1,
+            "requests": 1,
+            "route_counters": 0,
+            "route_versions": 0,
+            "routes": 0,
+            "sessions": 0,
+            "setup_tokens": 2,
+            "usage_entries": 1,
+            "virtual_keys": 1
+          },
+          "actual": {
+            "app_settings": 7,
+            "audit_events": 1,
+            "credential_models": 2,
+            "credentials": 2,
+            "deployment_health": 1,
+            "eval_runs": 0,
+            "limits": 1,
+            "master_key_state": 1,
+            "models": 88,
+            "owners": 0,
+            "projects": 1,
+            "provider_configs": 0,
+            "quota_pools": 0,
+            "request_attempts": 1,
+            "requests": 1,
+            "route_counters": 0,
+            "route_versions": 0,
+            "routes": 0,
+            "sessions": 0,
+            "setup_tokens": 2,
+            "usage_entries": 1,
+            "virtual_keys": 1
+          },
+          "reason": "rows restored into a blank database matches",
+          "gate": null
+        },
+        {
+          "id": "after-restore.status",
+          "passed": true,
+          "expected": 200,
+          "actual": 200,
+          "reason": "HTTP status matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-restore.served_by",
+          "passed": true,
+          "expected": "G1/mock-text",
+          "actual": "G1/mock-text",
+          "reason": "serving deployment matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-restore.upstream_calls",
+          "passed": true,
+          "expected": 1,
+          "actual": 1,
+          "reason": "upstream calls matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-restore.explanation",
+          "passed": true,
+          "expected": "every rejection/denial/failure carries a reason code",
+          "actual": "complete",
+          "reason": "routing explanation complete",
+          "gate": "explanation"
+        },
+        {
+          "id": "budget-survived-restore.status",
+          "passed": true,
+          "expected": 429,
+          "actual": 429,
+          "reason": "HTTP status matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "budget-survived-restore.error_code",
+          "passed": true,
+          "expected": "quota_exhausted",
+          "actual": "quota_exhausted",
+          "reason": "error code matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "budget-survived-restore.upstream_calls",
+          "passed": true,
+          "expected": 0,
+          "actual": 0,
+          "reason": "upstream calls matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "budget-survived-restore.explanation",
+          "passed": true,
+          "expected": "every rejection/denial/failure carries a reason code",
+          "actual": "complete",
+          "reason": "routing explanation complete",
+          "gate": "explanation"
+        },
+        {
+          "id": "ledger.states",
+          "passed": true,
+          "expected": {
+            "settled": 2
+          },
+          "actual": {
+            "settled": 2
+          },
+          "reason": "ledger states matches",
+          "gate": "budget"
+        },
+        {
+          "id": "ledger.non_negative",
+          "passed": true,
+          "expected": "no negative token or cost amount",
+          "actual": "none",
+          "reason": "ledger amounts are non-negative",
+          "gate": "budget"
+        },
+        {
+          "id": "ledger.no_dangling_reservations",
+          "passed": true,
+          "expected": 0,
+          "actual": 0,
+          "reason": "every reservation was settled, released or marked uncertain",
+          "gate": "budget"
+        },
+        {
+          "id": "limits.respected",
+          "passed": true,
+          "expected": "effective usage <= cap for every limit",
+          "actual": "ok",
+          "reason": "no limit exceeded in the ledger",
+          "gate": "budget"
+        },
+        {
+          "id": "upstream.calls.G1/mock-text",
+          "passed": true,
+          "expected": 2,
+          "actual": 2,
+          "reason": "calls to G1/mock-text matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "upstream.never_called.Q1/mock-text",
+          "passed": true,
+          "expected": 0,
+          "actual": 0,
+          "reason": "calls to Q1/mock-text matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "traces.count",
+          "passed": true,
+          "expected": 3,
+          "actual": 3,
+          "reason": "trace count matches",
+          "gate": "explanation"
+        },
+        {
+          "id": "leaks.responses",
+          "passed": true,
+          "expected": "no secret in client responses and headers",
+          "actual": "none",
+          "reason": "nothing leaked in client responses and headers",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.traces",
+          "passed": true,
+          "expected": "no secret in stored traces and attempts",
+          "actual": "none",
+          "reason": "nothing leaked in stored traces and attempts",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.logs",
+          "passed": true,
+          "expected": "no secret in log records",
+          "actual": "none",
+          "reason": "nothing leaked in log records",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.admin_api",
+          "passed": true,
+          "expected": "no secret in admin API reads",
+          "actual": "none",
+          "reason": "nothing leaked in admin API reads",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.database_file",
+          "passed": true,
+          "expected": "no plaintext secret in the database files",
+          "actual": "none",
+          "reason": "database files contain no plaintext secret",
+          "gate": "leaks"
+        }
+      ],
+      "checks_total": 25,
+      "checks_failed": 0,
+      "observed": {
+        "before-backup": {
+          "status": 200,
+          "error_code": null,
+          "served_by": "G1/mock-text",
+          "route": [
+            "G1/mock-text"
+          ],
+          "outcomes": [
+            "success"
+          ],
+          "order": [
+            "G1/mock-text",
+            "Q1/mock-text"
+          ],
+          "rejected": {},
+          "finish": "stop",
+          "tool_calls": []
+        },
+        "after-restore": {
+          "status": 200,
+          "error_code": null,
+          "served_by": "G1/mock-text",
+          "route": [
+            "G1/mock-text"
+          ],
+          "outcomes": [
+            "success"
+          ],
+          "order": [
+            "G1/mock-text",
+            "Q1/mock-text"
+          ],
+          "rejected": {},
+          "finish": "stop",
+          "tool_calls": []
+        },
+        "budget-survived-restore": {
+          "status": 429,
+          "error_code": "quota_exhausted",
+          "served_by": null,
+          "route": [],
+          "outcomes": [],
+          "order": [
+            "G1/mock-text",
+            "Q1/mock-text"
+          ],
+          "rejected": {},
+          "finish": null,
+          "tool_calls": []
+        },
+        "_ledger": {
+          "settled": 2
+        },
+        "_upstream_calls": {
+          "G1/mock-text": 2
+        }
+      },
+      "route_fingerprint": "1866a8cd47777a38",
+      "stats": {
+        "requests": 3,
+        "responses": 3,
+        "attempts": 2,
+        "upstream_calls": 2,
+        "ledger_cost_micro": 0,
+        "paid_upstream_calls": 0
+      },
+      "notes": [],
+      "error": null,
+      "timing": {
+        "duration_ms": 1521.12,
+        "calls": [
+          {
+            "request": "before-backup#0",
+            "wall_ms": 218.872,
+            "upstream_ms": 2.388,
+            "overhead_ms": 216.485,
+            "concurrent": false
+          },
+          {
+            "request": "after-restore#0",
+            "wall_ms": 188.139,
+            "upstream_ms": 0.683,
+            "overhead_ms": 187.455,
+            "concurrent": false
+          },
+          {
+            "request": "budget-survived-restore#0",
+            "wall_ms": 14.068,
+            "upstream_ms": 0,
+            "overhead_ms": 14.068,
             "concurrent": false
           }
         ]
@@ -2521,7 +2887,7 @@
         "deadline",
         "uncertain"
       ],
-      "digest": "480fdb3eb3087ccc41dc9898fd3c0062c17cb91202baa09bfa7e271d47001f2d",
+      "digest": "a4af753ebb49b00cf234d69705464232604f29d5eaf1f28c076e7a0f951f7862",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -2678,13 +3044,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 697.89,
+        "duration_ms": 749.17,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 432.438,
-            "upstream_ms": 291.611,
-            "overhead_ms": 140.827,
+            "wall_ms": 441.406,
+            "upstream_ms": 291.898,
+            "overhead_ms": 149.508,
             "concurrent": false
           }
         ]
@@ -2696,7 +3062,7 @@
       "category": "operations",
       "title": "A disabled credential and a disabled model are skipped with explicit reasons",
       "tags": [],
-      "digest": "a11c7be8c10a9faf5de31ff0552ae2ad5dd4681e8eaf09f3da5e72566b573676",
+      "digest": "bc5774887d664c13ce8dd0e174450616cd5563cae99799e837972d7475348ebd",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -2849,13 +3215,495 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 376.9,
+        "duration_ms": 465.79,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 140.639,
-            "upstream_ms": 2.05,
-            "overhead_ms": 138.59,
+            "wall_ms": 175.722,
+            "upstream_ms": 2.492,
+            "overhead_ms": 173.231,
+            "concurrent": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "operations.failed-migration",
+      "version": 1,
+      "category": "operations",
+      "title": "A migration that fails half-way rolls back schema and data; the previous version keeps serving",
+      "tags": [
+        "migration",
+        "rollback",
+        "operations-manual"
+      ],
+      "digest": "952f9bdd21aa95628a6f83616aefed3a792d19eaef41a36e29fc0fdf3e93dafc",
+      "slow": false,
+      "verdict": "pass",
+      "checks": [
+        {
+          "id": "before-upgrade.status",
+          "passed": true,
+          "expected": 200,
+          "actual": 200,
+          "reason": "HTTP status matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "before-upgrade.served_by",
+          "passed": true,
+          "expected": "G1/mock-text",
+          "actual": "G1/mock-text",
+          "reason": "serving deployment matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "before-upgrade.explanation",
+          "passed": true,
+          "expected": "every rejection/denial/failure carries a reason code",
+          "actual": "complete",
+          "reason": "routing explanation complete",
+          "gate": "explanation"
+        },
+        {
+          "id": "operation.after-failed-upgrade.upgrade_failed",
+          "passed": true,
+          "expected": "the upgrade raises",
+          "actual": "simulated failure in the middle of migration eval_failing",
+          "reason": "the failing revision aborted the upgrade",
+          "gate": null
+        },
+        {
+          "id": "operation.after-failed-upgrade.revision_unchanged",
+          "passed": true,
+          "expected": "0006",
+          "actual": "0006",
+          "reason": "schema revision after the failure matches",
+          "gate": null
+        },
+        {
+          "id": "operation.after-failed-upgrade.rolled_back",
+          "passed": true,
+          "expected": {
+            "partial_table": false,
+            "virtual_keys": 1
+          },
+          "actual": {
+            "partial_table": false,
+            "virtual_keys": 1
+          },
+          "reason": "schema and data after the failed upgrade ({\"partial_table\": false, \"virtual_keys\": 1}) matches",
+          "gate": null
+        },
+        {
+          "id": "after-failed-upgrade.status",
+          "passed": true,
+          "expected": 200,
+          "actual": 200,
+          "reason": "HTTP status matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-failed-upgrade.served_by",
+          "passed": true,
+          "expected": "G1/mock-text",
+          "actual": "G1/mock-text",
+          "reason": "serving deployment matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-failed-upgrade.upstream_calls",
+          "passed": true,
+          "expected": 1,
+          "actual": 1,
+          "reason": "upstream calls matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-failed-upgrade.explanation",
+          "passed": true,
+          "expected": "every rejection/denial/failure carries a reason code",
+          "actual": "complete",
+          "reason": "routing explanation complete",
+          "gate": "explanation"
+        },
+        {
+          "id": "ledger.states",
+          "passed": true,
+          "expected": {
+            "settled": 2
+          },
+          "actual": {
+            "settled": 2
+          },
+          "reason": "ledger states matches",
+          "gate": "budget"
+        },
+        {
+          "id": "ledger.non_negative",
+          "passed": true,
+          "expected": "no negative token or cost amount",
+          "actual": "none",
+          "reason": "ledger amounts are non-negative",
+          "gate": "budget"
+        },
+        {
+          "id": "ledger.no_dangling_reservations",
+          "passed": true,
+          "expected": 0,
+          "actual": 0,
+          "reason": "every reservation was settled, released or marked uncertain",
+          "gate": "budget"
+        },
+        {
+          "id": "leaks.responses",
+          "passed": true,
+          "expected": "no secret in client responses and headers",
+          "actual": "none",
+          "reason": "nothing leaked in client responses and headers",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.traces",
+          "passed": true,
+          "expected": "no secret in stored traces and attempts",
+          "actual": "none",
+          "reason": "nothing leaked in stored traces and attempts",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.logs",
+          "passed": true,
+          "expected": "no secret in log records",
+          "actual": "none",
+          "reason": "nothing leaked in log records",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.admin_api",
+          "passed": true,
+          "expected": "no secret in admin API reads",
+          "actual": "none",
+          "reason": "nothing leaked in admin API reads",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.database_file",
+          "passed": true,
+          "expected": "no plaintext secret in the database files",
+          "actual": "none",
+          "reason": "database files contain no plaintext secret",
+          "gate": "leaks"
+        }
+      ],
+      "checks_total": 18,
+      "checks_failed": 0,
+      "observed": {
+        "before-upgrade": {
+          "status": 200,
+          "error_code": null,
+          "served_by": "G1/mock-text",
+          "route": [
+            "G1/mock-text"
+          ],
+          "outcomes": [
+            "success"
+          ],
+          "order": [
+            "G1/mock-text"
+          ],
+          "rejected": {},
+          "finish": "stop",
+          "tool_calls": []
+        },
+        "after-failed-upgrade": {
+          "status": 200,
+          "error_code": null,
+          "served_by": "G1/mock-text",
+          "route": [
+            "G1/mock-text"
+          ],
+          "outcomes": [
+            "success"
+          ],
+          "order": [
+            "G1/mock-text"
+          ],
+          "rejected": {},
+          "finish": "stop",
+          "tool_calls": []
+        },
+        "_ledger": {
+          "settled": 2
+        },
+        "_upstream_calls": {
+          "G1/mock-text": 2
+        }
+      },
+      "route_fingerprint": "5e635423e8166080",
+      "stats": {
+        "requests": 2,
+        "responses": 2,
+        "attempts": 2,
+        "upstream_calls": 2,
+        "ledger_cost_micro": 0,
+        "paid_upstream_calls": 0
+      },
+      "notes": [],
+      "error": null,
+      "timing": {
+        "duration_ms": 811.62,
+        "calls": [
+          {
+            "request": "before-upgrade#0",
+            "wall_ms": 155.065,
+            "upstream_ms": 2.52,
+            "overhead_ms": 152.545,
+            "concurrent": false
+          },
+          {
+            "request": "after-failed-upgrade#0",
+            "wall_ms": 154.077,
+            "upstream_ms": 0.655,
+            "overhead_ms": 153.422,
+            "concurrent": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "operations.missing-master-key",
+      "version": 1,
+      "category": "operations",
+      "title": "A restart without the master key fails closed and changes nothing; with the key it serves again",
+      "tags": [
+        "master-key",
+        "fail-closed",
+        "operations-manual"
+      ],
+      "digest": "f672321f8eb1f93fc04d819635c75dd391bbbd14a5f304302351db148fdbdbaa",
+      "slow": false,
+      "verdict": "pass",
+      "checks": [
+        {
+          "id": "before-restart.status",
+          "passed": true,
+          "expected": 200,
+          "actual": 200,
+          "reason": "HTTP status matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "before-restart.served_by",
+          "passed": true,
+          "expected": "G1/mock-text",
+          "actual": "G1/mock-text",
+          "reason": "serving deployment matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "before-restart.explanation",
+          "passed": true,
+          "expected": "every rejection/denial/failure carries a reason code",
+          "actual": "complete",
+          "reason": "routing explanation complete",
+          "gate": "explanation"
+        },
+        {
+          "id": "operation.after-restart-with-key.startup_refused",
+          "passed": true,
+          "expected": "master_key_missing",
+          "actual": "master_key_missing",
+          "reason": "startup error without the key matches",
+          "gate": null
+        },
+        {
+          "id": "operation.after-restart-with-key.data_untouched",
+          "passed": true,
+          "expected": "database files unchanged and no new key generated",
+          "actual": "unchanged",
+          "reason": "the refused start changed nothing",
+          "gate": null
+        },
+        {
+          "id": "after-restart-with-key.status",
+          "passed": true,
+          "expected": 200,
+          "actual": 200,
+          "reason": "HTTP status matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-restart-with-key.served_by",
+          "passed": true,
+          "expected": "G1/mock-text",
+          "actual": "G1/mock-text",
+          "reason": "serving deployment matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-restart-with-key.upstream_calls",
+          "passed": true,
+          "expected": 1,
+          "actual": 1,
+          "reason": "upstream calls matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "after-restart-with-key.explanation",
+          "passed": true,
+          "expected": "every rejection/denial/failure carries a reason code",
+          "actual": "complete",
+          "reason": "routing explanation complete",
+          "gate": "explanation"
+        },
+        {
+          "id": "ledger.states",
+          "passed": true,
+          "expected": {
+            "settled": 2
+          },
+          "actual": {
+            "settled": 2
+          },
+          "reason": "ledger states matches",
+          "gate": "budget"
+        },
+        {
+          "id": "ledger.non_negative",
+          "passed": true,
+          "expected": "no negative token or cost amount",
+          "actual": "none",
+          "reason": "ledger amounts are non-negative",
+          "gate": "budget"
+        },
+        {
+          "id": "ledger.no_dangling_reservations",
+          "passed": true,
+          "expected": 0,
+          "actual": 0,
+          "reason": "every reservation was settled, released or marked uncertain",
+          "gate": "budget"
+        },
+        {
+          "id": "upstream.calls.G1/mock-text",
+          "passed": true,
+          "expected": 2,
+          "actual": 2,
+          "reason": "calls to G1/mock-text matches",
+          "gate": "eligibility"
+        },
+        {
+          "id": "leaks.responses",
+          "passed": true,
+          "expected": "no secret in client responses and headers",
+          "actual": "none",
+          "reason": "nothing leaked in client responses and headers",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.traces",
+          "passed": true,
+          "expected": "no secret in stored traces and attempts",
+          "actual": "none",
+          "reason": "nothing leaked in stored traces and attempts",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.logs",
+          "passed": true,
+          "expected": "no secret in log records",
+          "actual": "none",
+          "reason": "nothing leaked in log records",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.admin_api",
+          "passed": true,
+          "expected": "no secret in admin API reads",
+          "actual": "none",
+          "reason": "nothing leaked in admin API reads",
+          "gate": "leaks"
+        },
+        {
+          "id": "leaks.database_file",
+          "passed": true,
+          "expected": "no plaintext secret in the database files",
+          "actual": "none",
+          "reason": "database files contain no plaintext secret",
+          "gate": "leaks"
+        }
+      ],
+      "checks_total": 18,
+      "checks_failed": 0,
+      "observed": {
+        "before-restart": {
+          "status": 200,
+          "error_code": null,
+          "served_by": "G1/mock-text",
+          "route": [
+            "G1/mock-text"
+          ],
+          "outcomes": [
+            "success"
+          ],
+          "order": [
+            "G1/mock-text"
+          ],
+          "rejected": {},
+          "finish": "stop",
+          "tool_calls": []
+        },
+        "after-restart-with-key": {
+          "status": 200,
+          "error_code": null,
+          "served_by": "G1/mock-text",
+          "route": [
+            "G1/mock-text"
+          ],
+          "outcomes": [
+            "success"
+          ],
+          "order": [
+            "G1/mock-text"
+          ],
+          "rejected": {},
+          "finish": "stop",
+          "tool_calls": []
+        },
+        "_ledger": {
+          "settled": 2
+        },
+        "_upstream_calls": {
+          "G1/mock-text": 2
+        }
+      },
+      "route_fingerprint": "ae8352a68578fed3",
+      "stats": {
+        "requests": 2,
+        "responses": 2,
+        "attempts": 2,
+        "upstream_calls": 2,
+        "ledger_cost_micro": 0,
+        "paid_upstream_calls": 0
+      },
+      "notes": [],
+      "error": null,
+      "timing": {
+        "duration_ms": 1339.03,
+        "calls": [
+          {
+            "request": "before-restart#0",
+            "wall_ms": 156.383,
+            "upstream_ms": 2.472,
+            "overhead_ms": 153.912,
+            "concurrent": false
+          },
+          {
+            "request": "after-restart-with-key#0",
+            "wall_ms": 150.619,
+            "upstream_ms": 0.663,
+            "overhead_ms": 149.956,
             "concurrent": false
           }
         ]
@@ -2869,7 +3717,7 @@
       "tags": [
         "fallback"
       ],
-      "digest": "12a5b01f684606f20267aeabd83aba5bfe3d69c624c3244e4fc5388fce342c84",
+      "digest": "528d6ee7b214688a7d5a281eab81f07aab22c36091518c29938a697e06e4066a",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -3126,27 +3974,27 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 752.32,
+        "duration_ms": 507.04,
         "calls": [
           {
             "request": "capped#0",
-            "wall_ms": 439.999,
-            "upstream_ms": 4.164,
-            "overhead_ms": 435.835,
+            "wall_ms": 168.129,
+            "upstream_ms": 4.668,
+            "overhead_ms": 163.462,
             "concurrent": false
           },
           {
             "request": "override-raises-ignored#0",
-            "wall_ms": 41.464,
-            "upstream_ms": 0.769,
-            "overhead_ms": 40.694,
+            "wall_ms": 41.823,
+            "upstream_ms": 1.055,
+            "overhead_ms": 40.768,
             "concurrent": false
           },
           {
             "request": "override-lowers#0",
-            "wall_ms": 19.987,
-            "upstream_ms": 0.487,
-            "overhead_ms": 19.5,
+            "wall_ms": 18.646,
+            "upstream_ms": 0.5,
+            "overhead_ms": 18.146,
             "concurrent": false
           }
         ]
@@ -3160,7 +4008,7 @@
       "tags": [
         "override"
       ],
-      "digest": "36da85139a9dbb05370b0426ad8c0054f6b2e8ab2ee42fd97529e9d8dbe16fc9",
+      "digest": "890bc9b95d1ee79361274b16ec52462c72b692fbab48d74108a16841b38637b6",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -3453,27 +4301,27 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 398.61,
+        "duration_ms": 590.72,
         "calls": [
           {
             "request": "deny-list#0",
-            "wall_ms": 121.512,
-            "upstream_ms": 2.147,
-            "overhead_ms": 119.365,
+            "wall_ms": 217.518,
+            "upstream_ms": 2.363,
+            "overhead_ms": 215.154,
             "concurrent": false
           },
           {
             "request": "provider-override#0",
-            "wall_ms": 19.599,
-            "upstream_ms": 2.074,
-            "overhead_ms": 17.525,
+            "wall_ms": 24.409,
+            "upstream_ms": 2.478,
+            "overhead_ms": 21.93,
             "concurrent": false
           },
           {
             "request": "override-cannot-widen#0",
-            "wall_ms": 5.686,
+            "wall_ms": 7.798,
             "upstream_ms": 0,
-            "overhead_ms": 5.686,
+            "overhead_ms": 7.798,
             "concurrent": false
           }
         ]
@@ -3485,7 +4333,7 @@
       "category": "policy",
       "title": "The free-only override excludes a paid deployment the route would otherwise allow",
       "tags": [],
-      "digest": "db4bb7edfdf2cb86ee33af782af4819ac74643fa90124f78d94f85f23b93b9a8",
+      "digest": "734e926ef7aa1f1603a7d5854d5b87bf5d53c4aa9774178be47badf6fc05cf66",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -3647,13 +4495,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 406.85,
+        "duration_ms": 493.32,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 134.452,
-            "upstream_ms": 2.274,
-            "overhead_ms": 132.178,
+            "wall_ms": 156.758,
+            "upstream_ms": 3.658,
+            "overhead_ms": 153.1,
             "concurrent": false
           }
         ]
@@ -3667,7 +4515,7 @@
       "tags": [
         "free-paid"
       ],
-      "digest": "7b26219bdf88bd8f779e26965287683ea4cc5baf01f07172c3ae701e79fdc12f",
+      "digest": "bb97947de237f85ef2a4b63ef89a183f0818e31b3e561f25bf01d3be05fb862f",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -3855,13 +4703,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 354.83,
+        "duration_ms": 1083.18,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 118.745,
-            "upstream_ms": 2.214,
-            "overhead_ms": 116.531,
+            "wall_ms": 181.533,
+            "upstream_ms": 3.306,
+            "overhead_ms": 178.227,
             "concurrent": false
           }
         ]
@@ -3873,7 +4721,7 @@
       "category": "policy",
       "title": "With allow_model_fallback off, only the first eligible model's deployments are tried",
       "tags": [],
-      "digest": "27303f400371575525fa790bd32dc4363c182cd93f60195921ad5659415f5bcf",
+      "digest": "69f77b527f1904fc1c2830a01711155afd2c53b7c5d71a4f65e0be0b203fb974",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -4035,13 +4883,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 399.57,
+        "duration_ms": 508.94,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 136.07,
-            "upstream_ms": 4.023,
-            "overhead_ms": 132.046,
+            "wall_ms": 211.868,
+            "upstream_ms": 5.106,
+            "overhead_ms": 206.763,
             "concurrent": false
           }
         ]
@@ -4053,7 +4901,7 @@
       "category": "policy",
       "title": "A paid deployment ranked first is never used while paid usage is off (the default)",
       "tags": [],
-      "digest": "880117123c78bb15bb10bdd8a8fba78f901b9331e825324ff5828098b217a3fe",
+      "digest": "3b65c87a1e832b528e88aff95fecaf26e3667753c9a0feabf6385c06bdd9ea10",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -4262,20 +5110,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 348.11,
+        "duration_ms": 445.42,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 119.018,
-            "upstream_ms": 2.07,
-            "overhead_ms": 116.947,
+            "wall_ms": 164.184,
+            "upstream_ms": 2.699,
+            "overhead_ms": 161.484,
             "concurrent": false
           },
           {
             "request": "pin-paid#0",
-            "wall_ms": 6.295,
+            "wall_ms": 7.71,
             "upstream_ms": 0,
-            "overhead_ms": 6.295,
+            "overhead_ms": 7.71,
             "concurrent": false
           }
         ]
@@ -4287,7 +5135,7 @@
       "category": "policy",
       "title": "A quality floor excludes lower-tier and unknown-tier models",
       "tags": [],
-      "digest": "3e9d2b6d6524bba5717174ea3e71d0a6c30a7cfb9f1423ec8ace29b366a00782",
+      "digest": "43cb52a95993e9bbdf87f4e6e2fb57f9dff60bad67b53beb8610c25dd6d11b91",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -4440,13 +5288,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 736.45,
+        "duration_ms": 439.73,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 119.58,
-            "upstream_ms": 2.124,
-            "overhead_ms": 117.457,
+            "wall_ms": 151.565,
+            "upstream_ms": 2.446,
+            "overhead_ms": 149.119,
             "concurrent": false
           }
         ]
@@ -4461,7 +5309,7 @@
         "strategy:cost",
         "dry-run"
       ],
-      "digest": "3b68150bdc54c3e5d526ed131b2ae636a3a592e4aa28b7ceb9ebd664893a8d52",
+      "digest": "d80fcbf2a1eb4a494f2b555b6b899e7395c65cb657f044c858fb001bcda05c36",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -4579,7 +5427,7 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 383.94,
+        "duration_ms": 475.28,
         "calls": []
       }
     },
@@ -4592,7 +5440,7 @@
         "strategy:latency",
         "dry-run"
       ],
-      "digest": "eee0d6479e505263c8639179e348a85bffdab6683addd07a149c8833f5a4d798",
+      "digest": "0e3eb914978037d04c1893acbd5543c04acbe16c46b7576b36c25a09e2b0acf2",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -4710,7 +5558,7 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 376.07,
+        "duration_ms": 425.59,
         "calls": []
       }
     },
@@ -4723,7 +5571,7 @@
         "strategy:priority",
         "dry-run"
       ],
-      "digest": "32c12032bcfa4dee59ca12eaf9be766f3f1d2bf5b163f914e4609f5a9d33fd6d",
+      "digest": "5bd0be711ec793b33731f0d1bc0a12afebb58c3babaf4b69e7165ef5ef69f7c3",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -4873,7 +5721,7 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 332.79,
+        "duration_ms": 488.24,
         "calls": []
       }
     },
@@ -4886,7 +5734,7 @@
         "strategy:reliability",
         "dry-run"
       ],
-      "digest": "4f1b92ad946bb3318ebcda90b8706358f354a16d932528bd3e5cb6bf45f48dc6",
+      "digest": "b14d5f9a9cc3752c1ccc7fdac6638a5b8e33ea7be7b39f805f7720d4687bc811",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -5004,7 +5852,7 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 344.65,
+        "duration_ms": 1061.1,
         "calls": []
       }
     },
@@ -5016,7 +5864,7 @@
       "tags": [
         "strategy:round_robin"
       ],
-      "digest": "0a54af956b8c1d698018cf1b4d5d1692405d30ccf9070ebaa4829039eced9ea0",
+      "digest": "84dbbbc2f4910e42f2e2a74e4b2534c2a9aeff3f7a19899713454ac356758bd4",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -5336,34 +6184,34 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 521.77,
+        "duration_ms": 592.29,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 139.052,
-            "upstream_ms": 2.884,
-            "overhead_ms": 136.168,
+            "wall_ms": 159.242,
+            "upstream_ms": 2.628,
+            "overhead_ms": 156.613,
             "concurrent": false
           },
           {
             "request": "r2#0",
-            "wall_ms": 22.432,
-            "upstream_ms": 2.661,
-            "overhead_ms": 19.771,
+            "wall_ms": 25.979,
+            "upstream_ms": 2.513,
+            "overhead_ms": 23.467,
             "concurrent": false
           },
           {
             "request": "r3#0",
-            "wall_ms": 27.841,
-            "upstream_ms": 2.855,
-            "overhead_ms": 24.986,
+            "wall_ms": 25.425,
+            "upstream_ms": 3.032,
+            "overhead_ms": 22.393,
             "concurrent": false
           },
           {
             "request": "r4#0",
-            "wall_ms": 24.285,
-            "upstream_ms": 0.617,
-            "overhead_ms": 23.668,
+            "wall_ms": 21.503,
+            "upstream_ms": 0.647,
+            "overhead_ms": 20.856,
             "concurrent": false
           }
         ]
@@ -5378,7 +6226,7 @@
         "strategy:weighted",
         "dry-run"
       ],
-      "digest": "f26659a4f0e8540563ca6f1d615a504674e5c7e0a02937f36d091d073b0ad55a",
+      "digest": "a5960e737ba5407d4ffe77394f965ad594dddd3a446c1b8f51789b9704a3ac9e",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -5500,7 +6348,7 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 351.81,
+        "duration_ms": 382.17,
         "calls": []
       }
     },
@@ -5512,7 +6360,7 @@
       "tags": [
         "pin"
       ],
-      "digest": "09af449f7c84b247334edf6a4bb3dc3f21b9e936d02ad5678412f2ed19d7f34e",
+      "digest": "0f2332c2039a24b95ffc9b4a980467625d7ad1d893966a237ca64294ddd0199a",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -5684,13 +6532,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 884.86,
+        "duration_ms": 471.26,
         "calls": [
           {
             "request": "pinned#0",
-            "wall_ms": 649.913,
-            "upstream_ms": 4.367,
-            "overhead_ms": 645.546,
+            "wall_ms": 184.082,
+            "upstream_ms": 7.014,
+            "overhead_ms": 177.068,
             "concurrent": false
           }
         ]
@@ -5704,7 +6552,7 @@
       "tags": [
         "fixture:simple-text"
       ],
-      "digest": "bf60b70234f8dbd91ac69c8ce4fabb66bcffdbd50b4ef249ba68352b1852f1e0",
+      "digest": "39447c8d9b7c11d4d9a0a2bae19eea65f67528d22fe0fad0829f589af363e8bb",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -5987,13 +6835,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 379.48,
+        "duration_ms": 495.68,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 146.313,
-            "upstream_ms": 2.29,
-            "overhead_ms": 144.023,
+            "wall_ms": 163.623,
+            "upstream_ms": 2.405,
+            "overhead_ms": 161.218,
             "concurrent": false
           }
         ]
@@ -6007,7 +6855,7 @@
       "tags": [
         "streaming"
       ],
-      "digest": "cc10ffba5950c7fa39fa66afccb741770b7e82bafd76965cbc90f37a072f9eda",
+      "digest": "c4d5f9e8e25c53d1e93329d4dc8f2069c55aa87f801c0d763c64df97e9bd7f96",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -6219,13 +7067,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 380.27,
+        "duration_ms": 486.93,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 138.598,
-            "upstream_ms": 2.695,
-            "overhead_ms": 135.904,
+            "wall_ms": 164.163,
+            "upstream_ms": 2.842,
+            "overhead_ms": 161.32,
             "concurrent": false
           }
         ]
@@ -6239,7 +7087,7 @@
       "tags": [
         "fixture:strict-json-schema"
       ],
-      "digest": "8ca9a5bf6fd6c545ee33d76c04d5b127ced346cfcd809b5da68484bf6ed582be",
+      "digest": "be2157bd87438887c22086a759968bd45065b135b2cb996926bad868a2f6ed04",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -6443,13 +7291,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 370.23,
+        "duration_ms": 451.74,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 124.446,
-            "upstream_ms": 2.143,
-            "overhead_ms": 122.303,
+            "wall_ms": 157.175,
+            "upstream_ms": 2.521,
+            "overhead_ms": 154.654,
             "concurrent": false
           }
         ]
@@ -6461,7 +7309,7 @@
       "category": "protocol",
       "title": "An unknown model name is a typed 404 model_not_found with no upstream call",
       "tags": [],
-      "digest": "ff47866a9458caf757d7c383e2d9394b9b82d0a9fe1f296cd79bef0cfdf5a5cb",
+      "digest": "c8087b993760ad5634d945352cf75c00178fa5166c94fdf1f8b61b4311e27076",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -6623,13 +7471,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 322.72,
+        "duration_ms": 1453.14,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 105.27,
+            "wall_ms": 186.679,
             "upstream_ms": 0,
-            "overhead_ms": 105.27,
+            "overhead_ms": 186.679,
             "concurrent": false
           }
         ]
@@ -6644,7 +7492,7 @@
         "fixture:429-then-success",
         "fallback"
       ],
-      "digest": "7229315587384e64dbbae4667dda397ab73019f79f849c205772b7f38f399603",
+      "digest": "2ad2876eb2042ef22dd3cb89dbdd3e2a7b29c25dd8c25fc4413b531999f4d8ea",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -6987,27 +7835,27 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 404.17,
+        "duration_ms": 651.99,
         "calls": [
           {
             "request": "first#0",
-            "wall_ms": 139.247,
-            "upstream_ms": 4.146,
-            "overhead_ms": 135.101,
+            "wall_ms": 209.552,
+            "upstream_ms": 6.871,
+            "overhead_ms": 202.681,
             "concurrent": false
           },
           {
             "request": "during-cooldown#0",
-            "wall_ms": 25.153,
-            "upstream_ms": 0.708,
-            "overhead_ms": 24.444,
+            "wall_ms": 38.528,
+            "upstream_ms": 0.622,
+            "overhead_ms": 37.906,
             "concurrent": false
           },
           {
             "request": "after-cooldown#0",
-            "wall_ms": 15.935,
-            "upstream_ms": 0.506,
-            "overhead_ms": 15.429,
+            "wall_ms": 22.185,
+            "upstream_ms": 0.782,
+            "overhead_ms": 21.403,
             "concurrent": false
           }
         ]
@@ -7021,7 +7869,7 @@
       "tags": [
         "fallback"
       ],
-      "digest": "20c6d8f90e87395db28f26f68fc79437a2fda1609e59f1ac416cb2efc2821be8",
+      "digest": "8da412c4a70d94544068712af6d33732f685cf4846401da30778dd32819d09a7",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -7277,20 +8125,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 413.9,
+        "duration_ms": 502.41,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 168.011,
-            "upstream_ms": 5.329,
-            "overhead_ms": 162.683,
+            "wall_ms": 186.898,
+            "upstream_ms": 4.687,
+            "overhead_ms": 182.212,
             "concurrent": false
           },
           {
             "request": "while-cooling#0",
-            "wall_ms": 15.776,
+            "wall_ms": 16.404,
             "upstream_ms": 0,
-            "overhead_ms": 15.776,
+            "overhead_ms": 16.404,
             "concurrent": false
           }
         ]
@@ -7304,7 +8152,7 @@
       "tags": [
         "bad-usage"
       ],
-      "digest": "af74dc3d5339a141241cdffed91a699309ee9cf308d407a36668953d196d6db6",
+      "digest": "25a23f30095569cc13805853d03922727f3326bc8e51628bd9ad7dfb28bd843b",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -7536,20 +8384,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 952.1,
+        "duration_ms": 572.19,
         "calls": [
           {
             "request": "missing-usage#0",
-            "wall_ms": 130.804,
-            "upstream_ms": 2.159,
-            "overhead_ms": 128.645,
+            "wall_ms": 216.878,
+            "upstream_ms": 2.501,
+            "overhead_ms": 214.376,
             "concurrent": false
           },
           {
             "request": "negative-usage#0",
-            "wall_ms": 38.834,
-            "upstream_ms": 2.755,
-            "overhead_ms": 36.079,
+            "wall_ms": 38.112,
+            "upstream_ms": 3.137,
+            "overhead_ms": 34.976,
             "concurrent": false
           }
         ]
@@ -7564,7 +8412,7 @@
         "fallback",
         "circuit"
       ],
-      "digest": "fbf1bb6c8b03a9eb1018a0ac553daeab4c3fa37140dfa5826bb27018f67f9ff1",
+      "digest": "31e5c1f39bb9b167f1e6c355c17e4f82f9f00fb2aae3cd4ef6c92d64d0a8b05b",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -7879,34 +8727,34 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 473.02,
+        "duration_ms": 723.57,
         "calls": [
           {
             "request": "f1#0",
-            "wall_ms": 140.804,
-            "upstream_ms": 4.152,
-            "overhead_ms": 136.652,
+            "wall_ms": 236.093,
+            "upstream_ms": 7.269,
+            "overhead_ms": 228.824,
             "concurrent": false
           },
           {
             "request": "f2#0",
-            "wall_ms": 36.405,
-            "upstream_ms": 1.041,
-            "overhead_ms": 35.364,
+            "wall_ms": 61.877,
+            "upstream_ms": 1.607,
+            "overhead_ms": 60.27,
             "concurrent": false
           },
           {
             "request": "f3#0",
-            "wall_ms": 26.412,
-            "upstream_ms": 0.917,
-            "overhead_ms": 25.495,
+            "wall_ms": 38.593,
+            "upstream_ms": 1.294,
+            "overhead_ms": 37.299,
             "concurrent": false
           },
           {
             "request": "open#0",
-            "wall_ms": 15.844,
-            "upstream_ms": 0.456,
-            "overhead_ms": 15.388,
+            "wall_ms": 19.34,
+            "upstream_ms": 0.572,
+            "overhead_ms": 18.768,
             "concurrent": false
           }
         ]
@@ -7920,7 +8768,7 @@
       "tags": [
         "unsafe-retry"
       ],
-      "digest": "a1c424c6e7c67582ba2af3f176a9379c3a68aea944f4119c88bf8b620a229483",
+      "digest": "9cb916116ddac4666ec8c07a191c9a45f3b942ecd30a4c4890c0d7b77e312338",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -8135,20 +8983,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 367.49,
+        "duration_ms": 535.97,
         "calls": [
           {
             "request": "invalid#0",
-            "wall_ms": 119.184,
-            "upstream_ms": 1.945,
-            "overhead_ms": 117.24,
+            "wall_ms": 149.587,
+            "upstream_ms": 2.214,
+            "overhead_ms": 147.373,
             "concurrent": false
           },
           {
             "request": "context-too-long#0",
-            "wall_ms": 22.179,
-            "upstream_ms": 0.443,
-            "overhead_ms": 21.736,
+            "wall_ms": 18.369,
+            "upstream_ms": 0.543,
+            "overhead_ms": 17.826,
             "concurrent": false
           }
         ]
@@ -8162,7 +9010,7 @@
       "tags": [
         "fallback"
       ],
-      "digest": "4af2f51e0938b34a7e41d101c821dc3553d3c5f3e81efa91ddaa5e751a51a3ac",
+      "digest": "5d4f19159547a374613c136243db8d9dc2898248a934ccae605be80d39ab9555",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -8390,20 +9238,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 427.74,
+        "duration_ms": 506.03,
         "calls": [
           {
             "request": "malformed-json#0",
-            "wall_ms": 168.732,
-            "upstream_ms": 5.027,
-            "overhead_ms": 163.706,
+            "wall_ms": 183.076,
+            "upstream_ms": 4.645,
+            "overhead_ms": 178.43,
             "concurrent": false
           },
           {
             "request": "premature-eof#0",
-            "wall_ms": 34.035,
-            "upstream_ms": 0.663,
-            "overhead_ms": 33.372,
+            "wall_ms": 43.043,
+            "upstream_ms": 0.785,
+            "overhead_ms": 42.257,
             "concurrent": false
           }
         ]
@@ -8417,7 +9265,7 @@
       "tags": [
         "fixture:partial-sse-cut"
       ],
-      "digest": "130442a204296dad5d75916df1980cddc23b960722cf2d56d2d5c59ff6ed82ca",
+      "digest": "0408a0cbf023260b1bd3932fd113410a8a9416dc8c4d0a7c29e6ae27f75dec5b",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -8654,13 +9502,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 361.1,
+        "duration_ms": 453.16,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 136.872,
-            "upstream_ms": 0.139,
-            "overhead_ms": 136.733,
+            "wall_ms": 179.999,
+            "upstream_ms": 0.135,
+            "overhead_ms": 179.864,
             "concurrent": false
           }
         ]
@@ -8675,7 +9523,7 @@
         "read-timeout",
         "uncertain"
       ],
-      "digest": "3287937245ae74738085c4f4411c08a80a8a423a1c442c5f50c670ab3a814ad0",
+      "digest": "c9f7e4c53280ab7a5350b36bc02f5f7c50c9242d01ce238bf7a6be53303fefc3",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -8860,13 +9708,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 328.7,
+        "duration_ms": 1398.1,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 123.647,
-            "upstream_ms": 0.058,
-            "overhead_ms": 123.589,
+            "wall_ms": 191.453,
+            "upstream_ms": 0.063,
+            "overhead_ms": 191.39,
             "concurrent": false
           }
         ]
@@ -8880,7 +9728,7 @@
       "tags": [
         "fallback"
       ],
-      "digest": "b62fcf6132ebc2bc293e75eff203c71ac245daf09d033c970e5bb7a282f82b58",
+      "digest": "97c679b07d23ed77e9f9653496aa770a7d6f5c5c6a58bc1bcf3d32db637f0598",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -9059,13 +9907,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 453.27,
+        "duration_ms": 467.34,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 185.549,
-            "upstream_ms": 9.082,
-            "overhead_ms": 176.467,
+            "wall_ms": 188.738,
+            "upstream_ms": 5.486,
+            "overhead_ms": 183.251,
             "concurrent": false
           }
         ]
@@ -9080,7 +9928,7 @@
         "slow-first-token",
         "streaming"
       ],
-      "digest": "5de92f74e3d15fb719feccb54d0daf71673b4e3a9a8e266e31149c2fe49a29ca",
+      "digest": "e105d9a1461ea5e38496fed75a18d7dac878f2b9794383a92076dd4eaf1a9dd1",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -9220,13 +10068,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 1281.48,
+        "duration_ms": 676.45,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 378.349,
-            "upstream_ms": 253.361,
-            "overhead_ms": 124.988,
+            "wall_ms": 403.165,
+            "upstream_ms": 253.58,
+            "overhead_ms": 149.585,
             "concurrent": false
           }
         ]
@@ -9241,7 +10089,7 @@
         "fallback",
         "streaming"
       ],
-      "digest": "fa7c629a0b92da669d065bfbe92a3232ede3512e89178a68b992ac869487eed0",
+      "digest": "dce5454310e3fe5ee8d00e239b4715f8c63886a5be5341c82a35f904bc29243e",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -9429,13 +10277,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 352.67,
+        "duration_ms": 586.4,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 140.225,
-            "upstream_ms": 4.539,
-            "overhead_ms": 135.687,
+            "wall_ms": 242.366,
+            "upstream_ms": 8.722,
+            "overhead_ms": 233.645,
             "concurrent": false
           }
         ]
@@ -9450,7 +10298,7 @@
         "fixture:upstream-auth-failure",
         "fallback"
       ],
-      "digest": "f0b6545771b4ba836be9035aacbdce02d31f73db01863c3833db011e6ad23b02",
+      "digest": "3196f0c81ae381ca920d3548183b9b7e2aea4079907984c0adada0bb1682ccf9",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -9713,20 +10561,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 381.43,
+        "duration_ms": 498.87,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 136.349,
-            "upstream_ms": 4.042,
-            "overhead_ms": 132.307,
+            "wall_ms": 190.903,
+            "upstream_ms": 4.64,
+            "overhead_ms": 186.263,
             "concurrent": false
           },
           {
             "request": "after-quarantine#0",
-            "wall_ms": 21.873,
-            "upstream_ms": 0.535,
-            "overhead_ms": 21.339,
+            "wall_ms": 26.348,
+            "upstream_ms": 0.615,
+            "overhead_ms": 25.733,
             "concurrent": false
           }
         ]
@@ -9738,7 +10586,7 @@
       "category": "security",
       "title": "A credential reserved for another project is never used for this project",
       "tags": [],
-      "digest": "da6a1516466c9132818c790a1f4df77fef8b4b08428d3f0a0953189f965a163d",
+      "digest": "227c46629d4c9122ac194705e4bc19d46a75af8992ed03c6f498faf17467bced",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -9890,13 +10738,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 385.53,
+        "duration_ms": 400.92,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 123.504,
-            "upstream_ms": 2.067,
-            "overhead_ms": 121.437,
+            "wall_ms": 148.91,
+            "upstream_ms": 2.243,
+            "overhead_ms": 146.667,
             "concurrent": false
           }
         ]
@@ -9908,7 +10756,7 @@
       "category": "security",
       "title": "Unknown and missing virtual keys get one generic 401 and never reach an upstream",
       "tags": [],
-      "digest": "a917f9036faae796389d6d054430ede77210a60869cd51126193ed57d8df4115",
+      "digest": "609a6369eb17fc420c7f5dba40afa6cd8f4d96f69c20014f703523ae38e3b374",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -10097,20 +10945,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 280.18,
+        "duration_ms": 364.22,
         "calls": [
           {
             "request": "unknown-key#0",
-            "wall_ms": 76.342,
+            "wall_ms": 100.563,
             "upstream_ms": 0,
-            "overhead_ms": 76.342,
+            "overhead_ms": 100.563,
             "concurrent": false
           },
           {
             "request": "missing-key#0",
-            "wall_ms": 1.178,
+            "wall_ms": 1.229,
             "upstream_ms": 0,
-            "overhead_ms": 1.178,
+            "overhead_ms": 1.229,
             "concurrent": false
           }
         ]
@@ -10122,7 +10970,7 @@
       "category": "security",
       "title": "A key restricted to one route cannot use other routes or pin concrete models",
       "tags": [],
-      "digest": "66d5044104a4d9f4c9f19f71c995aca99a6f02aac9fb4ab685a7d4119ebecb1c",
+      "digest": "e896698209e29fd35dec08093d3fcf07a6494a089a6586f4fc3347008545e537",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -10360,27 +11208,27 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 432.93,
+        "duration_ms": 462.83,
         "calls": [
           {
             "request": "allowed#0",
-            "wall_ms": 125.744,
-            "upstream_ms": 2.195,
-            "overhead_ms": 123.549,
+            "wall_ms": 156.907,
+            "upstream_ms": 2.33,
+            "overhead_ms": 154.578,
             "concurrent": false
           },
           {
             "request": "other-route#0",
-            "wall_ms": 11.973,
+            "wall_ms": 8.543,
             "upstream_ms": 0,
-            "overhead_ms": 11.973,
+            "overhead_ms": 8.543,
             "concurrent": false
           },
           {
             "request": "pin#0",
-            "wall_ms": 10.533,
+            "wall_ms": 8.084,
             "upstream_ms": 0,
-            "overhead_ms": 10.533,
+            "overhead_ms": 8.084,
             "concurrent": false
           }
         ]
@@ -10392,7 +11240,7 @@
       "category": "security",
       "title": "The kill switch refuses all data-plane traffic before routing",
       "tags": [],
-      "digest": "6bf54336079bfb9328e62a150b50901eaa10d283598b4ee42598b4029a9a66ba",
+      "digest": "c13556a0c5f0f29f6f98f0f19a063f0a44087c18b58dfb0c485d4869943149bd",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -10530,13 +11378,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 351.11,
+        "duration_ms": 379.49,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 86.031,
+            "wall_ms": 135.072,
             "upstream_ms": 0,
-            "overhead_ms": 86.031,
+            "overhead_ms": 135.072,
             "concurrent": false
           }
         ]
@@ -10551,7 +11399,7 @@
         "fixture:malicious-upstream-payload",
         "leak-probe"
       ],
-      "digest": "0895eb8676852da3d7a064d3fd4144725fca382fe8c4e2aca0feb4edcecc384f",
+      "digest": "a2f3c4738b6ea651cf6aa73c9b0a69fdbbe7a884be1491f253ef1b19736d7793",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -10701,13 +11549,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 399.72,
+        "duration_ms": 1619.62,
         "calls": [
           {
             "request": "both-hostile#0",
-            "wall_ms": 168.567,
-            "upstream_ms": 3.105,
-            "overhead_ms": 165.461,
+            "wall_ms": 1295.809,
+            "upstream_ms": 3.469,
+            "overhead_ms": 1292.34,
             "concurrent": false
           }
         ]
@@ -10721,7 +11569,7 @@
       "tags": [
         "fixture:budget-near-zero"
       ],
-      "digest": "cab9cbc6162b27cd42d9a20af5892dcede818a2a71e9099d1e0af852ea30e4f3",
+      "digest": "c040cfe310908bc409382e837cc52c17c1c442723b43e49f0e9265eadc20fa08",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -10897,13 +11745,13 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 375.09,
+        "duration_ms": 428.67,
         "calls": [
           {
             "request": "r1#0",
-            "wall_ms": 102.103,
+            "wall_ms": 144.343,
             "upstream_ms": 0,
-            "overhead_ms": 102.103,
+            "overhead_ms": 144.343,
             "concurrent": false
           }
         ]
@@ -10918,7 +11766,7 @@
         "fixture:concurrency-100",
         "load"
       ],
-      "digest": "ab68ff26fa112afeae7772a4b49c73002c5d14edbed5e849a62c364fd768e55e",
+      "digest": "189a7e4e37ae1ba7b503a05e89b8afa47b8bb3c22f2f60f8706ca59e3395e2dc",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -11887,706 +12735,706 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 3546.21,
+        "duration_ms": 2829.66,
         "calls": [
           {
             "request": "burst#0",
-            "wall_ms": 2258.276,
-            "upstream_ms": 0.82,
-            "overhead_ms": 2257.456,
+            "wall_ms": 1745.394,
+            "upstream_ms": 0,
+            "overhead_ms": 1745.394,
             "concurrent": true
           },
           {
             "request": "burst#1",
-            "wall_ms": 2327.204,
+            "wall_ms": 1334.982,
             "upstream_ms": 0,
-            "overhead_ms": 2327.204,
+            "overhead_ms": 1334.982,
             "concurrent": true
           },
           {
             "request": "burst#2",
-            "wall_ms": 1975.049,
-            "upstream_ms": 0,
-            "overhead_ms": 1975.049,
+            "wall_ms": 1422.886,
+            "upstream_ms": 0.656,
+            "overhead_ms": 1422.23,
             "concurrent": true
           },
           {
             "request": "burst#3",
-            "wall_ms": 2247.564,
-            "upstream_ms": 0.716,
-            "overhead_ms": 2246.848,
+            "wall_ms": 1677.796,
+            "upstream_ms": 0,
+            "overhead_ms": 1677.796,
             "concurrent": true
           },
           {
             "request": "burst#4",
-            "wall_ms": 2082.052,
+            "wall_ms": 1281.473,
             "upstream_ms": 0,
-            "overhead_ms": 2082.052,
+            "overhead_ms": 1281.473,
             "concurrent": true
           },
           {
             "request": "burst#5",
-            "wall_ms": 2032.768,
+            "wall_ms": 1682.603,
             "upstream_ms": 0,
-            "overhead_ms": 2032.768,
+            "overhead_ms": 1682.603,
             "concurrent": true
           },
           {
             "request": "burst#6",
-            "wall_ms": 2096.288,
+            "wall_ms": 1115.734,
             "upstream_ms": 0,
-            "overhead_ms": 2096.288,
+            "overhead_ms": 1115.734,
             "concurrent": true
           },
           {
             "request": "burst#7",
-            "wall_ms": 2250.492,
+            "wall_ms": 1776.726,
             "upstream_ms": 0,
-            "overhead_ms": 2250.492,
+            "overhead_ms": 1776.726,
             "concurrent": true
           },
           {
             "request": "burst#8",
-            "wall_ms": 1896.35,
+            "wall_ms": 1175.39,
             "upstream_ms": 0,
-            "overhead_ms": 1896.35,
+            "overhead_ms": 1175.39,
             "concurrent": true
           },
           {
             "request": "burst#9",
-            "wall_ms": 2020.253,
-            "upstream_ms": 0,
-            "overhead_ms": 2020.253,
+            "wall_ms": 1215.64,
+            "upstream_ms": 2.544,
+            "overhead_ms": 1213.096,
             "concurrent": true
           },
           {
             "request": "burst#10",
-            "wall_ms": 2279.232,
+            "wall_ms": 1447.737,
             "upstream_ms": 0,
-            "overhead_ms": 2279.232,
+            "overhead_ms": 1447.737,
             "concurrent": true
           },
           {
             "request": "burst#11",
-            "wall_ms": 2204.875,
-            "upstream_ms": 0.59,
-            "overhead_ms": 2204.285,
+            "wall_ms": 1111.44,
+            "upstream_ms": 0,
+            "overhead_ms": 1111.44,
             "concurrent": true
           },
           {
             "request": "burst#12",
-            "wall_ms": 2180.41,
+            "wall_ms": 1151.215,
             "upstream_ms": 0,
-            "overhead_ms": 2180.41,
+            "overhead_ms": 1151.215,
             "concurrent": true
           },
           {
             "request": "burst#13",
-            "wall_ms": 2336.163,
-            "upstream_ms": 0,
-            "overhead_ms": 2336.163,
+            "wall_ms": 1420.36,
+            "upstream_ms": 0.803,
+            "overhead_ms": 1419.557,
             "concurrent": true
           },
           {
             "request": "burst#14",
-            "wall_ms": 2279.057,
+            "wall_ms": 1513.508,
             "upstream_ms": 0,
-            "overhead_ms": 2279.057,
+            "overhead_ms": 1513.508,
             "concurrent": true
           },
           {
             "request": "burst#15",
-            "wall_ms": 2372.013,
-            "upstream_ms": 0.872,
-            "overhead_ms": 2371.141,
+            "wall_ms": 1186.575,
+            "upstream_ms": 0,
+            "overhead_ms": 1186.575,
             "concurrent": true
           },
           {
             "request": "burst#16",
-            "wall_ms": 1449.053,
-            "upstream_ms": 0.683,
-            "overhead_ms": 1448.371,
+            "wall_ms": 1116.484,
+            "upstream_ms": 0,
+            "overhead_ms": 1116.484,
             "concurrent": true
           },
           {
             "request": "burst#17",
-            "wall_ms": 1344.598,
-            "upstream_ms": 0.647,
-            "overhead_ms": 1343.951,
+            "wall_ms": 1445.691,
+            "upstream_ms": 0.619,
+            "overhead_ms": 1445.072,
             "concurrent": true
           },
           {
             "request": "burst#18",
-            "wall_ms": 1197.15,
+            "wall_ms": 1148.531,
             "upstream_ms": 0,
-            "overhead_ms": 1197.15,
+            "overhead_ms": 1148.531,
             "concurrent": true
           },
           {
             "request": "burst#19",
-            "wall_ms": 1156.706,
+            "wall_ms": 1110.042,
             "upstream_ms": 0,
-            "overhead_ms": 1156.706,
+            "overhead_ms": 1110.042,
             "concurrent": true
           },
           {
             "request": "burst#20",
-            "wall_ms": 1413.466,
+            "wall_ms": 1239.863,
             "upstream_ms": 0,
-            "overhead_ms": 1413.466,
+            "overhead_ms": 1239.863,
             "concurrent": true
           },
           {
             "request": "burst#21",
-            "wall_ms": 1028.171,
+            "wall_ms": 1104.674,
             "upstream_ms": 0,
-            "overhead_ms": 1028.171,
+            "overhead_ms": 1104.674,
             "concurrent": true
           },
           {
             "request": "burst#22",
-            "wall_ms": 1476.701,
-            "upstream_ms": 0.54,
-            "overhead_ms": 1476.161,
+            "wall_ms": 1119.475,
+            "upstream_ms": 0,
+            "overhead_ms": 1119.475,
             "concurrent": true
           },
           {
             "request": "burst#23",
-            "wall_ms": 1030.518,
-            "upstream_ms": 0,
-            "overhead_ms": 1030.518,
+            "wall_ms": 1491.987,
+            "upstream_ms": 0.729,
+            "overhead_ms": 1491.258,
             "concurrent": true
           },
           {
             "request": "burst#24",
-            "wall_ms": 1405.898,
-            "upstream_ms": 0.655,
-            "overhead_ms": 1405.243,
+            "wall_ms": 1418.443,
+            "upstream_ms": 0.779,
+            "overhead_ms": 1417.663,
             "concurrent": true
           },
           {
             "request": "burst#25",
-            "wall_ms": 1035.796,
+            "wall_ms": 1112.984,
             "upstream_ms": 0,
-            "overhead_ms": 1035.796,
+            "overhead_ms": 1112.984,
             "concurrent": true
           },
           {
             "request": "burst#26",
-            "wall_ms": 1361.961,
-            "upstream_ms": 0.618,
-            "overhead_ms": 1361.344,
+            "wall_ms": 1554.826,
+            "upstream_ms": 0,
+            "overhead_ms": 1554.826,
             "concurrent": true
           },
           {
             "request": "burst#27",
-            "wall_ms": 1069.334,
+            "wall_ms": 1459.371,
             "upstream_ms": 0,
-            "overhead_ms": 1069.334,
+            "overhead_ms": 1459.371,
             "concurrent": true
           },
           {
             "request": "burst#28",
-            "wall_ms": 1036.481,
+            "wall_ms": 1162.154,
             "upstream_ms": 0,
-            "overhead_ms": 1036.481,
+            "overhead_ms": 1162.154,
             "concurrent": true
           },
           {
             "request": "burst#29",
-            "wall_ms": 1246.404,
-            "upstream_ms": 0,
-            "overhead_ms": 1246.404,
+            "wall_ms": 1422.64,
+            "upstream_ms": 0.708,
+            "overhead_ms": 1421.932,
             "concurrent": true
           },
           {
             "request": "burst#30",
-            "wall_ms": 1042.255,
+            "wall_ms": 1117.202,
             "upstream_ms": 0,
-            "overhead_ms": 1042.255,
+            "overhead_ms": 1117.202,
             "concurrent": true
           },
           {
             "request": "burst#31",
-            "wall_ms": 1052.053,
-            "upstream_ms": 0,
-            "overhead_ms": 1052.053,
+            "wall_ms": 1216.066,
+            "upstream_ms": 0.71,
+            "overhead_ms": 1215.356,
             "concurrent": true
           },
           {
             "request": "burst#32",
-            "wall_ms": 1573.604,
+            "wall_ms": 1129.297,
             "upstream_ms": 0,
-            "overhead_ms": 1573.604,
+            "overhead_ms": 1129.297,
             "concurrent": true
           },
           {
             "request": "burst#33",
-            "wall_ms": 1056.869,
+            "wall_ms": 1288.917,
             "upstream_ms": 0,
-            "overhead_ms": 1056.869,
+            "overhead_ms": 1288.917,
             "concurrent": true
           },
           {
             "request": "burst#34",
-            "wall_ms": 1127.397,
+            "wall_ms": 1118.411,
             "upstream_ms": 0,
-            "overhead_ms": 1127.397,
+            "overhead_ms": 1118.411,
             "concurrent": true
           },
           {
             "request": "burst#35",
-            "wall_ms": 1051.936,
+            "wall_ms": 1222.577,
             "upstream_ms": 0,
-            "overhead_ms": 1051.936,
+            "overhead_ms": 1222.577,
             "concurrent": true
           },
           {
             "request": "burst#36",
-            "wall_ms": 1084.987,
+            "wall_ms": 1143.082,
             "upstream_ms": 0,
-            "overhead_ms": 1084.987,
+            "overhead_ms": 1143.082,
             "concurrent": true
           },
           {
             "request": "burst#37",
-            "wall_ms": 1087.7,
+            "wall_ms": 1138.035,
             "upstream_ms": 0,
-            "overhead_ms": 1087.7,
+            "overhead_ms": 1138.035,
             "concurrent": true
           },
           {
             "request": "burst#38",
-            "wall_ms": 1076.479,
+            "wall_ms": 1239.933,
             "upstream_ms": 0,
-            "overhead_ms": 1076.479,
+            "overhead_ms": 1239.933,
             "concurrent": true
           },
           {
             "request": "burst#39",
-            "wall_ms": 1402.915,
+            "wall_ms": 1149.831,
             "upstream_ms": 0,
-            "overhead_ms": 1402.915,
+            "overhead_ms": 1149.831,
             "concurrent": true
           },
           {
             "request": "burst#40",
-            "wall_ms": 1062.91,
+            "wall_ms": 1157.14,
             "upstream_ms": 0,
-            "overhead_ms": 1062.91,
+            "overhead_ms": 1157.14,
             "concurrent": true
           },
           {
             "request": "burst#41",
-            "wall_ms": 1054.88,
+            "wall_ms": 1189.986,
             "upstream_ms": 0,
-            "overhead_ms": 1054.88,
+            "overhead_ms": 1189.986,
             "concurrent": true
           },
           {
             "request": "burst#42",
-            "wall_ms": 1076.529,
+            "wall_ms": 1314.619,
             "upstream_ms": 0,
-            "overhead_ms": 1076.529,
+            "overhead_ms": 1314.619,
             "concurrent": true
           },
           {
             "request": "burst#43",
-            "wall_ms": 1112.257,
+            "wall_ms": 1593.829,
             "upstream_ms": 0,
-            "overhead_ms": 1112.257,
+            "overhead_ms": 1593.829,
             "concurrent": true
           },
           {
             "request": "burst#44",
-            "wall_ms": 1067.474,
+            "wall_ms": 1691.255,
             "upstream_ms": 0,
-            "overhead_ms": 1067.474,
+            "overhead_ms": 1691.255,
             "concurrent": true
           },
           {
             "request": "burst#45",
-            "wall_ms": 1080.651,
+            "wall_ms": 1208.757,
             "upstream_ms": 0,
-            "overhead_ms": 1080.651,
+            "overhead_ms": 1208.757,
             "concurrent": true
           },
           {
             "request": "burst#46",
-            "wall_ms": 1086.896,
+            "wall_ms": 1195.711,
             "upstream_ms": 0,
-            "overhead_ms": 1086.896,
+            "overhead_ms": 1195.711,
             "concurrent": true
           },
           {
             "request": "burst#47",
-            "wall_ms": 1089.682,
+            "wall_ms": 1313.853,
             "upstream_ms": 0,
-            "overhead_ms": 1089.682,
+            "overhead_ms": 1313.853,
             "concurrent": true
           },
           {
             "request": "burst#48",
-            "wall_ms": 1095.006,
+            "wall_ms": 1432.491,
             "upstream_ms": 0,
-            "overhead_ms": 1095.006,
+            "overhead_ms": 1432.491,
             "concurrent": true
           },
           {
             "request": "burst#49",
-            "wall_ms": 1147.966,
+            "wall_ms": 1190.447,
             "upstream_ms": 0,
-            "overhead_ms": 1147.966,
+            "overhead_ms": 1190.447,
             "concurrent": true
           },
           {
             "request": "burst#50",
-            "wall_ms": 1106.088,
+            "wall_ms": 1283.006,
             "upstream_ms": 0,
-            "overhead_ms": 1106.088,
+            "overhead_ms": 1283.006,
             "concurrent": true
           },
           {
             "request": "burst#51",
-            "wall_ms": 1094.022,
+            "wall_ms": 1186.055,
             "upstream_ms": 0,
-            "overhead_ms": 1094.022,
+            "overhead_ms": 1186.055,
             "concurrent": true
           },
           {
             "request": "burst#52",
-            "wall_ms": 1086.382,
+            "wall_ms": 1506.867,
             "upstream_ms": 0,
-            "overhead_ms": 1086.382,
+            "overhead_ms": 1506.867,
             "concurrent": true
           },
           {
             "request": "burst#53",
-            "wall_ms": 1108.543,
-            "upstream_ms": 0,
-            "overhead_ms": 1108.543,
+            "wall_ms": 1425.692,
+            "upstream_ms": 0.612,
+            "overhead_ms": 1425.08,
             "concurrent": true
           },
           {
             "request": "burst#54",
-            "wall_ms": 1113.441,
+            "wall_ms": 1211.058,
             "upstream_ms": 0,
-            "overhead_ms": 1113.441,
+            "overhead_ms": 1211.058,
             "concurrent": true
           },
           {
             "request": "burst#55",
-            "wall_ms": 1109.137,
+            "wall_ms": 1224.24,
             "upstream_ms": 0,
-            "overhead_ms": 1109.137,
+            "overhead_ms": 1224.24,
             "concurrent": true
           },
           {
             "request": "burst#56",
-            "wall_ms": 1128.727,
+            "wall_ms": 1203.398,
             "upstream_ms": 0,
-            "overhead_ms": 1128.727,
+            "overhead_ms": 1203.398,
             "concurrent": true
           },
           {
             "request": "burst#57",
-            "wall_ms": 1168.034,
+            "wall_ms": 1214.7,
             "upstream_ms": 0,
-            "overhead_ms": 1168.034,
+            "overhead_ms": 1214.7,
             "concurrent": true
           },
           {
             "request": "burst#58",
-            "wall_ms": 1607.224,
+            "wall_ms": 1296.781,
             "upstream_ms": 0,
-            "overhead_ms": 1607.224,
+            "overhead_ms": 1296.781,
             "concurrent": true
           },
           {
             "request": "burst#59",
-            "wall_ms": 1086.463,
+            "wall_ms": 1242.268,
             "upstream_ms": 0,
-            "overhead_ms": 1086.463,
+            "overhead_ms": 1242.268,
             "concurrent": true
           },
           {
             "request": "burst#60",
-            "wall_ms": 1515.531,
+            "wall_ms": 1226.243,
             "upstream_ms": 0,
-            "overhead_ms": 1515.531,
+            "overhead_ms": 1226.243,
             "concurrent": true
           },
           {
             "request": "burst#61",
-            "wall_ms": 1115.235,
+            "wall_ms": 1231.768,
             "upstream_ms": 0,
-            "overhead_ms": 1115.235,
+            "overhead_ms": 1231.768,
             "concurrent": true
           },
           {
             "request": "burst#62",
-            "wall_ms": 1279.594,
+            "wall_ms": 1233.995,
             "upstream_ms": 0,
-            "overhead_ms": 1279.594,
+            "overhead_ms": 1233.995,
             "concurrent": true
           },
           {
             "request": "burst#63",
-            "wall_ms": 1125.762,
+            "wall_ms": 1256.164,
             "upstream_ms": 0,
-            "overhead_ms": 1125.762,
+            "overhead_ms": 1256.164,
             "concurrent": true
           },
           {
             "request": "burst#64",
-            "wall_ms": 1564.804,
+            "wall_ms": 1281.729,
             "upstream_ms": 0,
-            "overhead_ms": 1564.804,
+            "overhead_ms": 1281.729,
             "concurrent": true
           },
           {
             "request": "burst#65",
-            "wall_ms": 1127.772,
+            "wall_ms": 1248.046,
             "upstream_ms": 0,
-            "overhead_ms": 1127.772,
+            "overhead_ms": 1248.046,
             "concurrent": true
           },
           {
             "request": "burst#66",
-            "wall_ms": 1204.637,
+            "wall_ms": 1236.886,
             "upstream_ms": 0,
-            "overhead_ms": 1204.637,
+            "overhead_ms": 1236.886,
             "concurrent": true
           },
           {
             "request": "burst#67",
-            "wall_ms": 1184.047,
+            "wall_ms": 1256.743,
             "upstream_ms": 0,
-            "overhead_ms": 1184.047,
+            "overhead_ms": 1256.743,
             "concurrent": true
           },
           {
             "request": "burst#68",
-            "wall_ms": 1131.302,
+            "wall_ms": 1252.587,
             "upstream_ms": 0,
-            "overhead_ms": 1131.302,
+            "overhead_ms": 1252.587,
             "concurrent": true
           },
           {
             "request": "burst#69",
-            "wall_ms": 1426.253,
+            "wall_ms": 1421.847,
             "upstream_ms": 0,
-            "overhead_ms": 1426.253,
+            "overhead_ms": 1421.847,
             "concurrent": true
           },
           {
             "request": "burst#70",
-            "wall_ms": 1132.381,
+            "wall_ms": 1261.343,
             "upstream_ms": 0,
-            "overhead_ms": 1132.381,
+            "overhead_ms": 1261.343,
             "concurrent": true
           },
           {
             "request": "burst#71",
-            "wall_ms": 1192.385,
+            "wall_ms": 1240.503,
             "upstream_ms": 0,
-            "overhead_ms": 1192.385,
+            "overhead_ms": 1240.503,
             "concurrent": true
           },
           {
             "request": "burst#72",
-            "wall_ms": 1139.573,
+            "wall_ms": 1304.962,
             "upstream_ms": 0,
-            "overhead_ms": 1139.573,
+            "overhead_ms": 1304.962,
             "concurrent": true
           },
           {
             "request": "burst#73",
-            "wall_ms": 1132.104,
+            "wall_ms": 1310.024,
             "upstream_ms": 0,
-            "overhead_ms": 1132.104,
+            "overhead_ms": 1310.024,
             "concurrent": true
           },
           {
             "request": "burst#74",
-            "wall_ms": 1198.202,
+            "wall_ms": 1579.238,
             "upstream_ms": 0,
-            "overhead_ms": 1198.202,
+            "overhead_ms": 1579.238,
             "concurrent": true
           },
           {
             "request": "burst#75",
-            "wall_ms": 990.218,
+            "wall_ms": 1431.885,
             "upstream_ms": 0,
-            "overhead_ms": 990.218,
+            "overhead_ms": 1431.885,
             "concurrent": true
           },
           {
             "request": "burst#76",
-            "wall_ms": 1474.54,
+            "wall_ms": 1469.035,
             "upstream_ms": 0,
-            "overhead_ms": 1474.54,
+            "overhead_ms": 1469.035,
             "concurrent": true
           },
           {
             "request": "burst#77",
-            "wall_ms": 1181.753,
+            "wall_ms": 1326.593,
             "upstream_ms": 0,
-            "overhead_ms": 1181.753,
+            "overhead_ms": 1326.593,
             "concurrent": true
           },
           {
             "request": "burst#78",
-            "wall_ms": 1142.81,
+            "wall_ms": 1265.476,
             "upstream_ms": 0,
-            "overhead_ms": 1142.81,
+            "overhead_ms": 1265.476,
             "concurrent": true
           },
           {
             "request": "burst#79",
-            "wall_ms": 1152.257,
-            "upstream_ms": 0,
-            "overhead_ms": 1152.257,
+            "wall_ms": 1342.059,
+            "upstream_ms": 0.856,
+            "overhead_ms": 1341.202,
             "concurrent": true
           },
           {
             "request": "burst#80",
-            "wall_ms": 1323.955,
+            "wall_ms": 1436.411,
             "upstream_ms": 0,
-            "overhead_ms": 1323.955,
+            "overhead_ms": 1436.411,
             "concurrent": true
           },
           {
             "request": "burst#81",
-            "wall_ms": 1228.816,
-            "upstream_ms": 2.395,
-            "overhead_ms": 1226.421,
+            "wall_ms": 1266.44,
+            "upstream_ms": 0,
+            "overhead_ms": 1266.44,
             "concurrent": true
           },
           {
             "request": "burst#82",
-            "wall_ms": 1171.522,
+            "wall_ms": 1306.365,
             "upstream_ms": 0,
-            "overhead_ms": 1171.522,
+            "overhead_ms": 1306.365,
             "concurrent": true
           },
           {
             "request": "burst#83",
-            "wall_ms": 1157.673,
+            "wall_ms": 1292.628,
             "upstream_ms": 0,
-            "overhead_ms": 1157.673,
+            "overhead_ms": 1292.628,
             "concurrent": true
           },
           {
             "request": "burst#84",
-            "wall_ms": 1166.006,
+            "wall_ms": 1311.285,
             "upstream_ms": 0,
-            "overhead_ms": 1166.006,
+            "overhead_ms": 1311.285,
             "concurrent": true
           },
           {
             "request": "burst#85",
-            "wall_ms": 1137.782,
+            "wall_ms": 1288.453,
             "upstream_ms": 0,
-            "overhead_ms": 1137.782,
+            "overhead_ms": 1288.453,
             "concurrent": true
           },
           {
             "request": "burst#86",
-            "wall_ms": 1185.999,
+            "wall_ms": 1306.844,
             "upstream_ms": 0,
-            "overhead_ms": 1185.999,
+            "overhead_ms": 1306.844,
             "concurrent": true
           },
           {
             "request": "burst#87",
-            "wall_ms": 1216.23,
+            "wall_ms": 1283.964,
             "upstream_ms": 0,
-            "overhead_ms": 1216.23,
+            "overhead_ms": 1283.964,
             "concurrent": true
           },
           {
             "request": "burst#88",
-            "wall_ms": 1190.928,
+            "wall_ms": 1274.435,
             "upstream_ms": 0,
-            "overhead_ms": 1190.928,
+            "overhead_ms": 1274.435,
             "concurrent": true
           },
           {
             "request": "burst#89",
-            "wall_ms": 1217.915,
+            "wall_ms": 1295.152,
             "upstream_ms": 0,
-            "overhead_ms": 1217.915,
+            "overhead_ms": 1295.152,
             "concurrent": true
           },
           {
             "request": "burst#90",
-            "wall_ms": 1229.076,
+            "wall_ms": 1313.68,
             "upstream_ms": 0,
-            "overhead_ms": 1229.076,
+            "overhead_ms": 1313.68,
             "concurrent": true
           },
           {
             "request": "burst#91",
-            "wall_ms": 1183.224,
+            "wall_ms": 1212.473,
             "upstream_ms": 0,
-            "overhead_ms": 1183.224,
+            "overhead_ms": 1212.473,
             "concurrent": true
           },
           {
             "request": "burst#92",
-            "wall_ms": 1274.939,
+            "wall_ms": 1308.524,
             "upstream_ms": 0,
-            "overhead_ms": 1274.939,
+            "overhead_ms": 1308.524,
             "concurrent": true
           },
           {
             "request": "burst#93",
-            "wall_ms": 1258.464,
+            "wall_ms": 1323.333,
             "upstream_ms": 0,
-            "overhead_ms": 1258.464,
+            "overhead_ms": 1323.333,
             "concurrent": true
           },
           {
             "request": "burst#94",
-            "wall_ms": 1326.774,
+            "wall_ms": 1421.745,
             "upstream_ms": 0,
-            "overhead_ms": 1326.774,
+            "overhead_ms": 1421.745,
             "concurrent": true
           },
           {
             "request": "burst#95",
-            "wall_ms": 1285.24,
+            "wall_ms": 1408.697,
             "upstream_ms": 0,
-            "overhead_ms": 1285.24,
+            "overhead_ms": 1408.697,
             "concurrent": true
           },
           {
             "request": "burst#96",
-            "wall_ms": 1167.588,
+            "wall_ms": 1372.581,
             "upstream_ms": 0,
-            "overhead_ms": 1167.588,
+            "overhead_ms": 1372.581,
             "concurrent": true
           },
           {
             "request": "burst#97",
-            "wall_ms": 1294.955,
+            "wall_ms": 1317.376,
             "upstream_ms": 0,
-            "overhead_ms": 1294.955,
+            "overhead_ms": 1317.376,
             "concurrent": true
           },
           {
             "request": "burst#98",
-            "wall_ms": 1342.824,
+            "wall_ms": 1340.191,
             "upstream_ms": 0,
-            "overhead_ms": 1342.824,
+            "overhead_ms": 1340.191,
             "concurrent": true
           },
           {
             "request": "burst#99",
-            "wall_ms": 1359.925,
+            "wall_ms": 1342.415,
             "upstream_ms": 0,
-            "overhead_ms": 1359.925,
+            "overhead_ms": 1342.415,
             "concurrent": true
           }
         ]
@@ -12600,7 +13448,7 @@
       "tags": [
         "load"
       ],
-      "digest": "31e811da122a6e69c68120f3daa8e44e9935c2ef28a6983b24c27d12b39175d4",
+      "digest": "9bcb7e86bc4e76e440e52b3fc62bb6d1615c982704a3fd5898dc0e551839f851",
       "slow": true,
       "verdict": "skipped",
       "checks": [],
@@ -12634,7 +13482,7 @@
         "fixture:failure-after-debit",
         "fallback"
       ],
-      "digest": "119d69ddde9120b288bb8d9bdd781c33f48b7997451a1dfe0cfd4f8f039c4b77",
+      "digest": "1214d4d3bb7ac6aedafd16959c617819e3e186ece91af553432925c84ecb528e",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -12977,34 +13825,34 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 542.45,
+        "duration_ms": 698.25,
         "calls": [
           {
             "request": "settled-failure#0",
-            "wall_ms": 175.481,
-            "upstream_ms": 6.385,
-            "overhead_ms": 169.096,
+            "wall_ms": 242.964,
+            "upstream_ms": 7.209,
+            "overhead_ms": 235.755,
             "concurrent": false
           },
           {
             "request": "released-failure#0",
-            "wall_ms": 50.288,
-            "upstream_ms": 0.85,
-            "overhead_ms": 49.437,
+            "wall_ms": 57.376,
+            "upstream_ms": 0.922,
+            "overhead_ms": 56.454,
             "concurrent": false
           },
           {
             "request": "last-in-budget#0",
-            "wall_ms": 19.393,
-            "upstream_ms": 0.612,
-            "overhead_ms": 18.781,
+            "wall_ms": 30.281,
+            "upstream_ms": 0.998,
+            "overhead_ms": 29.283,
             "concurrent": false
           },
           {
             "request": "over-budget#0",
-            "wall_ms": 17.828,
+            "wall_ms": 21.332,
             "upstream_ms": 0,
-            "overhead_ms": 17.828,
+            "overhead_ms": 21.332,
             "concurrent": false
           }
         ]
@@ -13016,7 +13864,7 @@
       "category": "spending",
       "title": "Admission uses the worst-case cost ceiling, so an unbounded paid request is refused up front",
       "tags": [],
-      "digest": "96ed82f71c795fe3c7765ae5eb25f52e1cda6356a4213b9aea9522b23dcf987a",
+      "digest": "beb5cc79ea61574c80bd98b886659346e37de02cfbe0dcc609bbd46f8381e834",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -13245,20 +14093,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 451.51,
+        "duration_ms": 466.1,
         "calls": [
           {
             "request": "bounded#0",
-            "wall_ms": 177.827,
-            "upstream_ms": 3.052,
-            "overhead_ms": 174.775,
+            "wall_ms": 161.7,
+            "upstream_ms": 2.451,
+            "overhead_ms": 159.249,
             "concurrent": false
           },
           {
             "request": "unbounded#0",
-            "wall_ms": 10.592,
+            "wall_ms": 12.103,
             "upstream_ms": 0,
-            "overhead_ms": 10.592,
+            "overhead_ms": 12.103,
             "concurrent": false
           }
         ]
@@ -13272,7 +14120,7 @@
       "tags": [
         "reserve"
       ],
-      "digest": "d46b57fcac5c988b7093124199d3fbe751b4566b152b3b69914d79e9d100c650",
+      "digest": "831203024a24bb52f077b0656b7b092e2353b3a3437b2972f3949e3b1956b47d",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -13650,55 +14498,55 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 542.22,
+        "duration_ms": 623.03,
         "calls": [
           {
             "request": "n1#0",
-            "wall_ms": 130.092,
-            "upstream_ms": 2.177,
-            "overhead_ms": 127.916,
+            "wall_ms": 169.116,
+            "upstream_ms": 2.345,
+            "overhead_ms": 166.771,
             "concurrent": false
           },
           {
             "request": "n2#0",
-            "wall_ms": 19.564,
-            "upstream_ms": 0.564,
-            "overhead_ms": 18.999,
+            "wall_ms": 24.149,
+            "upstream_ms": 1.114,
+            "overhead_ms": 23.035,
             "concurrent": false
           },
           {
             "request": "n3-denied#0",
-            "wall_ms": 10.298,
+            "wall_ms": 11.99,
             "upstream_ms": 0,
-            "overhead_ms": 10.298,
+            "overhead_ms": 11.99,
             "concurrent": false
           },
           {
             "request": "half-entitled-denied#0",
-            "wall_ms": 11.535,
+            "wall_ms": 11.106,
             "upstream_ms": 0,
-            "overhead_ms": 11.535,
+            "overhead_ms": 11.106,
             "concurrent": false
           },
           {
             "request": "r1#0",
-            "wall_ms": 22.301,
-            "upstream_ms": 0.577,
-            "overhead_ms": 21.724,
+            "wall_ms": 20.457,
+            "upstream_ms": 0.598,
+            "overhead_ms": 19.859,
             "concurrent": false
           },
           {
             "request": "r2#0",
-            "wall_ms": 20.358,
-            "upstream_ms": 0.555,
-            "overhead_ms": 19.804,
+            "wall_ms": 20.648,
+            "upstream_ms": 0.586,
+            "overhead_ms": 20.061,
             "concurrent": false
           },
           {
             "request": "r3-denied#0",
-            "wall_ms": 11.815,
+            "wall_ms": 11.763,
             "upstream_ms": 0,
-            "overhead_ms": 11.815,
+            "overhead_ms": 11.763,
             "concurrent": false
           }
         ]
@@ -13712,7 +14560,7 @@
       "tags": [
         "pool"
       ],
-      "digest": "e847411bafd1324732a26229d7a15e504bd3148a8180d54d3c447445a5e345d7",
+      "digest": "28f904c41e5d84ea2b20de1d361c030342808be3f9056f32b08cef4f0fabe51d",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -14050,41 +14898,41 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 580.32,
+        "duration_ms": 585.09,
         "calls": [
           {
             "request": "a#0",
-            "wall_ms": 152.162,
-            "upstream_ms": 2.237,
-            "overhead_ms": 149.924,
+            "wall_ms": 164.942,
+            "upstream_ms": 3.121,
+            "overhead_ms": 161.821,
             "concurrent": false
           },
           {
             "request": "b#0",
-            "wall_ms": 23.607,
-            "upstream_ms": 0.646,
-            "overhead_ms": 22.961,
+            "wall_ms": 22.235,
+            "upstream_ms": 0.638,
+            "overhead_ms": 21.597,
             "concurrent": false
           },
           {
             "request": "c-second-key#0",
-            "wall_ms": 27.128,
-            "upstream_ms": 2.688,
-            "overhead_ms": 24.44,
+            "wall_ms": 28.366,
+            "upstream_ms": 2.407,
+            "overhead_ms": 25.959,
             "concurrent": false
           },
           {
             "request": "d-pool-exhausted#0",
-            "wall_ms": 19.425,
+            "wall_ms": 15.407,
             "upstream_ms": 0,
-            "overhead_ms": 19.425,
+            "overhead_ms": 15.407,
             "concurrent": false
           },
           {
             "request": "e-pool-exhausted#0",
-            "wall_ms": 18.352,
+            "wall_ms": 14.997,
             "upstream_ms": 0,
-            "overhead_ms": 18.352,
+            "overhead_ms": 14.997,
             "concurrent": false
           }
         ]
@@ -14098,7 +14946,7 @@
       "tags": [
         "unknown-price"
       ],
-      "digest": "5fa850bb7473aae1edda59780e03de01d5ae8bc3a1fb2207ad574a8f50ad946a",
+      "digest": "ea6cba6379030c6a1fb527d56d4e9be8a4a1382c120527f8e0b358685a7f0081",
       "slow": false,
       "verdict": "pass",
       "checks": [
@@ -14331,20 +15179,20 @@
       "notes": [],
       "error": null,
       "timing": {
-        "duration_ms": 371.42,
+        "duration_ms": 548.63,
         "calls": [
           {
             "request": "pinned#0",
-            "wall_ms": 102.777,
+            "wall_ms": 184.405,
             "upstream_ms": 0,
-            "overhead_ms": 102.777,
+            "overhead_ms": 184.405,
             "concurrent": false
           },
           {
             "request": "auto#0",
-            "wall_ms": 26.828,
-            "upstream_ms": 2.141,
-            "overhead_ms": 24.687,
+            "wall_ms": 29.852,
+            "upstream_ms": 3.023,
+            "overhead_ms": 26.829,
             "concurrent": false
           }
         ]

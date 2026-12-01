@@ -9,4 +9,4 @@ before, after, before, after.
   as `f087fa716b01` with uncommitted changes.
 
 `docs/benchmarks.md` summarises them. The recorded run for the current code is
-`../2026-11-28-07e6f35c.{json,md}`.
+`../2026-12-01-675d5d44.{json,md}`.

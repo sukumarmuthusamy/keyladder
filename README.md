@@ -324,11 +324,11 @@ promise. Full results, including failures: [live results](docs/live-validation-r
 Besides the test suite, two tools replay scripted failures against a stand-in provider. They measure
 Keyladder's decisions, not real-provider speed or model quality.
 
-- **`uv run keyladder eval run`**: [the recorded run](evals/results/eval-20261128-084955-b9e549d6.md)
-  (commit `b9e549d`, 2026-11-28) passed 53 scenarios (1 skipped) and 1,023 of 1,023 checks, with 0 budget
+- **`uv run keyladder eval run`**: [the recorded run](evals/results/eval-20261201-184913-675d5d44.md)
+  (commit `675d5d4`, 2026-12-01) passed 56 scenarios (1 skipped) and 1,084 of 1,084 checks, with 0 budget
   violations and 0 secret leaks.
 - **`uv run keyladder bench`**: the same 16 requests and failures through three setups.
-  [The recorded run](benchmarks/results/2026-11-28-07e6f35c.md) (commit `07e6f35`, 2026-11-28):
+  [The recorded run](benchmarks/results/2026-12-01-675d5d44.md) (commit `675d5d4`, 2026-12-01):
 
 | | Keyladder | Naive | Direct |
 |---|---|---|---|
@@ -341,7 +341,7 @@ Keyladder's decisions, not real-provider speed or model quality.
 \* Graded by Keyladder's own rules: no free-to-paid fallback, no retry after an invalid request, a read timeout
 or a half-sent stream, no going over budget. "Naive" (next provider on any error) and "Direct" (one provider)
 are minimal clients written for this test, not other products. Naive answered more by breaking those rules;
-Keyladder's five refusals were correct. The cost: about 15 ms added per request (median; 22 ms at p95) on SQLite.
+Keyladder's five refusals were correct. The cost: about 18 ms added per request (median; 28 ms at p95) on SQLite, on a shared 4-CPU cloud machine.
 Method and caveats: [docs/evaluation.md](docs/evaluation.md), [docs/benchmarks.md](docs/benchmarks.md).
 
 ## FAQ

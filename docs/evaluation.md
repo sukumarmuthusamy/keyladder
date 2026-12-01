@@ -36,9 +36,8 @@ errored (use this as a CI gate), **2** for invalid input (bad scenario file, unk
 matching scenario). A policy variant's failures are reported in the comparison and do not change the
 exit code: only the scenarios' own policy is gated.
 
-The default suite has 56 scenarios plus 1 slow. The recorded run in `evals/results/` (made before the
-three operations-manual scenarios were added: 53 plus 1 slow) took about 28 s of scenario time on a 4-CPU
-machine. `--check-reproducibility` and `--compare-policy` each add one more
+The default suite has 56 scenarios plus 1 slow. The recorded run in `evals/results/` (56 passed, 1 slow
+scenario skipped, 1,084 of 1,084 checks) took about 38 s of scenario time on a shared 4-CPU cloud machine. `--check-reproducibility` and `--compare-policy` each add one more
 pass over the suite; the recorded run used neither.
 
 In the dashboard, the same runs are available under `/admin/api/evals/*` (see "Admin API" below).

@@ -4,7 +4,7 @@
   "label": "synthetic in-process stub; this machine; not a real-provider benchmark",
   "synthetic": true,
   "notice": "Same scripted mock upstream, same model list and same failure scripts for all three setups; routing-engine behaviour only, not model quality.",
-  "generated_at": "2026-11-28T03:46:12+00:00",
+  "generated_at": "2026-12-01T18:49:53+00:00",
   "environment": {
     "python": "3.13.18",
     "python_implementation": "CPython",
@@ -13,7 +13,7 @@
     "cpu_count": 4,
     "sqlite": "3.53.1",
     "keyladder_version": "0.1.0.dev0",
-    "git_sha": "07e6f35c9cd7",
+    "git_sha": "675d5d440d3f",
     "git_dirty": false
   },
   "model_list": [
@@ -703,60 +703,60 @@
     "wall": {
       "direct": {
         "count": 1000,
-        "p50_ms": 0.675,
-        "p95_ms": 0.879,
-        "p99_ms": 1.04,
-        "min_ms": 0.335,
-        "max_ms": 3.097,
-        "mean_ms": 0.657,
-        "stdev_ms": 0.167,
-        "iqr_ms": 0.201
+        "p50_ms": 0.787,
+        "p95_ms": 1.242,
+        "p99_ms": 1.628,
+        "min_ms": 0.486,
+        "max_ms": 5.227,
+        "mean_ms": 0.838,
+        "stdev_ms": 0.289,
+        "iqr_ms": 0.226
       },
       "naive": {
         "count": 1000,
-        "p50_ms": 0.565,
-        "p95_ms": 0.82,
-        "p99_ms": 1.012,
-        "min_ms": 0.331,
-        "max_ms": 3.517,
-        "mean_ms": 0.598,
-        "stdev_ms": 0.172,
-        "iqr_ms": 0.209
+        "p50_ms": 0.736,
+        "p95_ms": 1.119,
+        "p99_ms": 1.562,
+        "min_ms": 0.487,
+        "max_ms": 3.013,
+        "mean_ms": 0.762,
+        "stdev_ms": 0.239,
+        "iqr_ms": 0.273
       },
       "keyladder": {
         "count": 1000,
-        "p50_ms": 15.779,
-        "p95_ms": 22.567,
-        "p99_ms": 29.126,
-        "min_ms": 12.459,
-        "max_ms": 32.787,
-        "mean_ms": 16.501,
-        "stdev_ms": 2.987,
-        "iqr_ms": 1.936
+        "p50_ms": 18.883,
+        "p95_ms": 29.617,
+        "p99_ms": 37.198,
+        "min_ms": 14.556,
+        "max_ms": 74.667,
+        "mean_ms": 20.371,
+        "stdev_ms": 4.864,
+        "iqr_ms": 5.553
       }
     },
     "added_vs_direct": {
       "keyladder": {
         "count": 1000,
-        "p50_ms": 15.159,
-        "p95_ms": 21.837,
-        "p99_ms": 28.684,
-        "min_ms": 11.927,
-        "max_ms": 32.233,
-        "mean_ms": 15.844,
-        "stdev_ms": 2.94,
-        "iqr_ms": 1.898
+        "p50_ms": 18.121,
+        "p95_ms": 28.491,
+        "p99_ms": 36.134,
+        "min_ms": 13.128,
+        "max_ms": 73.637,
+        "mean_ms": 19.533,
+        "stdev_ms": 4.759,
+        "iqr_ms": 5.312
       },
       "naive": {
         "count": 1000,
-        "p50_ms": -0.046,
-        "p95_ms": 0.102,
-        "p99_ms": 0.264,
-        "min_ms": -2.396,
-        "max_ms": 2.803,
-        "mean_ms": -0.059,
-        "stdev_ms": 0.176,
-        "iqr_ms": 0.151
+        "p50_ms": -0.049,
+        "p95_ms": 0.159,
+        "p99_ms": 0.499,
+        "min_ms": -4.394,
+        "max_ms": 2.405,
+        "mean_ms": -0.076,
+        "stdev_ms": 0.281,
+        "iqr_ms": 0.191
       }
     }
   },
