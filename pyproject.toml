@@ -32,6 +32,8 @@ dependencies = [
   "cryptography>=50",
   "pyyaml>=6.0.4",
   "typer>=0.29,<1",
+  # Windows has no system time-zone database; zoneinfo needs this for quota reset zones such as UTC.
+  "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]

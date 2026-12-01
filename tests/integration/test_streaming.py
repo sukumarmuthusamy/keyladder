@@ -217,4 +217,5 @@ async def test_client_cancellation_closes_upstream_and_never_leaves_reserved(
         assert attempts[0].latency_ms is not None
         assert trace.upstream_ms == attempts[0].latency_ms
         assert trace.overhead_ms is not None and trace.total_ms == trace.upstream_ms + trace.overhead_ms
-        assert trace.overhead_ms < trace.total_ms
+        # upstream time is whole milliseconds and can round to 0 when the client cancels right away
+        assert 0 <= trace.overhead_ms <= trace.total_ms
