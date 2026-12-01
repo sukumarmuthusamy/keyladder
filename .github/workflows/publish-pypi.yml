@@ -1,0 +1,60 @@
+name: Publish to PyPI (manual)
+
+# MANUAL ONLY. Nothing publishes to PyPI automatically.
+#
+# Before the first run, the repository owner must:
+#   1. create the "keyladder" project on PyPI (or a pending publisher for it), and add a *trusted
+#      publisher* for this repository with workflow file "publish-pypi.yml" and environment "pypi"
+#      (https://docs.pypi.org/trusted-publishers/);
+#   2. create the "pypi" environment in this repository (Settings > Environments), ideally with required
+#      reviewers, so every publish needs an explicit approval.
+# Without both, this workflow fails at the upload step and nothing is published.
+#
+# It publishes exactly the sdist and wheel attached to an existing GitHub Release (made by release.yml,
+# with build-provenance attestations), after checking those attestations. It never rebuilds them.
+# See docs/release.md ("Publishing to PyPI").
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish, e.g. v0.2.0 (the GitHub Release must exist)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    name: Publish ${{ inputs.tag }} to PyPI
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/keyladder/
+    permissions:
+      contents: read
+      id-token: write # OIDC token for PyPI trusted publishing; no API token is stored anywhere
+    steps:
+      - name: Download the release's sdist and wheel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ ! "${TAG}" =~ ^v[0-9] ]]; then echo "::error::not a version tag: ${TAG}"; exit 1; fi
+          mkdir dist
+          gh release download "${TAG}" --repo "${REPO}" --dir dist --pattern '*.whl' --pattern '*.tar.gz'
+          ls -l dist
+      - name: Verify their build provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          for f in dist/*; do
+            gh attestation verify "$f" --repo "${REPO}" --signer-workflow "${REPO}/.github/workflows/release.yml"
+          done
+      - name: Publish (trusted publishing)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/

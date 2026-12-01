@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call: # release.yml runs the whole CI on the version tag before building anything
 
 permissions:
   contents: read
@@ -40,7 +41,14 @@ jobs:
       - name: Type check
         run: uv run mypy src/keyladder
       - name: Tests (SQLite)
+        if: ${{ !(matrix.os == 'ubuntu-latest' && matrix.python == '3.12') }}
         run: uv run pytest -q
+      # One matrix entry measures line coverage of src/keyladder. The floor (85) sits a few points under the
+      # 88.4% measured when it was set (2026-11-30, SQLite, PostgreSQL tests skipped); see docs/release.md.
+      # Raise it when coverage goes up; never lower it to make a pull request pass.
+      - name: Tests (SQLite) with coverage
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.python == '3.12' }}
+        run: uv run pytest -q --cov=keyladder --cov-report=term-missing:skip-covered --cov-fail-under=85
       - name: OpenAPI schema is up to date
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: |
@@ -148,3 +156,36 @@ jobs:
       - name: Dependency audit (dashboard)
         working-directory: web
         run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker image (build and compose smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the image from the Dockerfile (tag-pinned bases; release.yml pins them by digest), starts the
+      # compose stack under the throwaway project name "keyladder-smoke", checks /health/live,
+      # /health/ready, the container health status, the dashboard, the setup link, the non-root user and
+      # the private data directory, then tears everything down.
+      - name: Build and smoke-test
+        run: scripts/docker-smoke.sh
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # the action lists a pull request's commits to scan only those
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: pushes to main scan every commit, not only the tip
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.24.3 # the version .gitleaks.toml was validated with
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_COMMENTS: "false" # no write permission needed
+          # Organisation-owned repositories also need GITLEAKS_LICENSE (free key from gitleaks.io) as a
+          # repository secret; personal repositories do not.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}

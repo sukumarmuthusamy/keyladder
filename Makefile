@@ -9,7 +9,7 @@ help:
 	@echo "lint       ruff check, ruff format --check, mypy (strict)"
 	@echo "smoke      Docker build/up/health/down (scripts/docker-smoke.sh)"
 	@echo "backup     write a backup archive to data/backups"
-	@echo "restore    restore a backup: make restore FILE=path/to/backup.zip [FORCE=1] (stop the server first)"
+	@echo "restore    restore a backup: make restore FILE=path/to/backup.klbak [FORCE=1] (stop the server first)"
 
 bootstrap:
 	uv sync --locked
@@ -36,5 +36,5 @@ backup:
 	uv run keyladder backup
 
 restore:
-	@test -n "$(FILE)" || (echo "usage: make restore FILE=path/to/backup.zip [FORCE=1]" && exit 2)
+	@test -n "$(FILE)" || (echo "usage: make restore FILE=path/to/backup.klbak [FORCE=1]" && exit 2)
 	uv run keyladder restore "$(FILE)" $(if $(FORCE),--force,)

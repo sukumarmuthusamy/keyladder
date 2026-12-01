@@ -5,7 +5,12 @@
 #   docker build -t keyladder:local .
 #   docker run --rm -p 127.0.0.1:8787:8787 -e KEYLADDER_CONTAINER_LOCAL=true -v keyladder-data:/data keyladder:local
 #
-# Base images are pinned by tag here; release CI pins them by digest (image@sha256:...).
+# Base images: the defaults below are pinned by tag, which is what local builds, compose and the CI
+# smoke test use. The release workflow (.github/workflows/release.yml) overrides all three build args
+# with digest-pinned references (image:tag@sha256:...), so a published image is built from exactly the
+# bases reviewed in that file. To reproduce a release build locally, pass the same values:
+#   docker build --build-arg PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:<digest> ... .
+# How to refresh the digests: docs/release.md ("Base images").
 # No secrets are baked in: the master key is generated in the /data volume on first start (or passed via
 # KEYLADDER_MASTER_KEY at run time), provider keys are added through the dashboard or `keyladder apply`.
 
@@ -55,6 +60,9 @@ RUN groupadd --system --gid 10001 keyladder \
     && chown keyladder:keyladder /data \
     && chmod 0700 /data
 COPY --from=builder /opt/keyladder /opt/keyladder
+# Git commit of this build, shown by GET /version: docker build --build-arg KEYLADDER_BUILD_SHA=$(git rev-parse HEAD)
+ARG KEYLADDER_BUILD_SHA=""
+ENV KEYLADDER_BUILD_SHA=${KEYLADDER_BUILD_SHA}
 ENV PATH=/opt/keyladder/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

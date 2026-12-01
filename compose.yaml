@@ -31,6 +31,9 @@ services:
       # by the loopback-only port mapping above.
       KEYLADDER_CONTAINER_LOCAL: "true"
       KEYLADDER_LOG_LEVEL: ${KEYLADDER_LOG_LEVEL:-INFO}
+      # Demo mode (mock providers with fake keys, nothing real is called): KEYLADDER_DEMO=true docker compose up -d
+      # Defaults to false: an empty value is not a valid boolean and would stop the gateway from starting.
+      KEYLADDER_DEMO: ${KEYLADDER_DEMO:-false}
       # Empty = SQLite in /data. For the postgres profile set KEYLADDER_COMPOSE_DATABASE_URL in .env, e.g.
       # postgresql+asyncpg://keyladder:<same password as KEYLADDER_PG_PASSWORD>@postgres:5432/keyladder
       # (a separate name, so a local `keyladder serve` reading the same .env keeps using SQLite).

@@ -1,0 +1,44 @@
+# gitleaks configuration (CI job "secrets" in .github/workflows/ci.yml; validated with gitleaks 8.24.3).
+#
+# The default rules stay on. The allowlists below only cover values that are fake by construction:
+#   1. anything that names itself as fake or uses an obviously synthetic sequence (FAKE-EVAL-SECRET-…,
+#      DEMO keys, "…-NOT-A-REAL-KEY", "sk-proj-SECRETVALUE-0123456789abcdef", …), anywhere;
+#   2. the "generic-api-key" heuristic inside test code only (test passwords such as the e2e owner
+#      password, fingerprint fixtures, redaction fixtures). Provider-specific rules (OpenAI, Anthropic,
+#      Google, AWS, GitHub, …) still fire in tests: a real key pasted into a test is still caught.
+#
+# If gitleaks flags something new, never add the value itself here: rename the fixture so it is
+# self-evidently fake (e.g. put FAKE in it) or, for a real leak, rotate the key first (docs/operations.md).
+
+title = "Keyladder"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Self-evidently fake fixture values (tests, evals, demo mode, docs examples)"
+# A finding is ignored when the matched secret contains one of these (case-insensitive).
+stopwords = [
+  "fake",
+  "not-a-real",
+  "notreal",
+  "dummy",
+  "example",
+  "placeholder",
+  "demo-",
+  "secretvalue",
+  "0123456789",
+  "abcdef",
+]
+
+# Extends the default "generic-api-key" rule (its pattern is unchanged) with a path allowlist for test code.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Test-only constants: passwords, fingerprints and redaction fixtures"
+paths = [
+  '''^tests/''',
+  '''^web/e2e/''',
+  '''^web/src/.*\.test\.tsx?$''',
+]

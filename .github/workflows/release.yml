@@ -1,0 +1,262 @@
+name: Release
+
+# Runs only when a version tag is pushed (git tag -s v0.2.0 && git push origin v0.2.0). See docs/release.md.
+#
+#   ci        the full CI workflow (tests, lint, audits, e2e, Docker smoke test, secret scan) on the tag
+#   dist      Python sdist + wheel (with the built dashboard); version must equal the tag
+#   image     container image built from digest-pinned bases and pushed to GHCR *by digest only* (no tag)
+#   scan      Trivy scan of that exact digest; fails on HIGH/CRITICAL vulnerabilities that have a fix
+#   publish   tags the scanned digest, SBOM (syft, SPDX), SBOM + build-provenance attestations
+#   release   GitHub Release with the sdist, wheel and SBOM attached
+#
+# Nothing is published to PyPI here: that is the manual workflow publish-pypi.yml.
+# Third-party actions are pinned by commit SHA (the version is in the comment; Dependabot updates both).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Base images, pinned by digest (multi-arch index digests, looked up 2026-11-30). They override the
+  # Dockerfile's tag-only ARG defaults for release builds. Refresh: docs/release.md "Base images".
+  NODE_IMAGE: node:22.12-bookworm-slim@sha256:35531c52ce27b6575d69755c73e65d4468dba93a25644eed56dc12879cae9213
+  PYTHON_IMAGE: python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+  UV_IMAGE: ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c
+
+jobs:
+  ci:
+    name: CI on the tag
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      pull-requests: read
+    secrets: inherit
+
+  dist:
+    name: Python sdist and wheel
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+      - name: Tag matches the project version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(uv version --short)"
+          if [ "v${version}" != "${TAG}" ]; then
+            echo "::error::tag ${TAG} does not match the version in pyproject.toml (${version})"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the dashboard (bundled into the wheel)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - name: Build sdist and wheel
+        run: uv build --out-dir dist
+      - name: The wheel contains the dashboard
+        run: unzip -l dist/*.whl | grep -q 'keyladder/static/app/index.html'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  image:
+    name: Build and push the image by digest
+    needs: [ci, dist]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      name: ${{ steps.name.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Image name (GHCR needs lower case)
+        id: name
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: echo "image=ghcr.io/${OWNER,,}/keyladder" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (untagged; tagged only after the scan passes)
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: |
+            NODE_IMAGE=${{ env.NODE_IMAGE }}
+            PYTHON_IMAGE=${{ env.PYTHON_IMAGE }}
+            UV_IMAGE=${{ env.UV_IMAGE }}
+            KEYLADDER_BUILD_SHA=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.dist.outputs.version }}
+          outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+          provenance: false # provenance is attested with actions/attest-build-provenance below
+          sbom: false # the SBOM is generated with syft below
+
+  scan:
+    name: Vulnerability scan (Trivy)
+    needs: image
+    runs-on: ubuntu-latest
+    # Read-only: the scanner never holds a token that can push images or sign attestations.
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Scan the pushed digest
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ needs.image.outputs.name }}@${{ needs.image.outputs.digest }}
+          scanners: vuln
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true # fail only on vulnerabilities that have a fixed version available
+          exit-code: "1"
+          format: table
+
+  publish:
+    name: Tag, SBOM and attestations
+    needs: [dist, image, scan]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # Sigstore signing for the attestations
+      attestations: write
+    steps:
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag the scanned digest
+        env:
+          IMAGE: ${{ needs.image.outputs.name }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+          VERSION: ${{ needs.dist.outputs.version }}
+        run: |
+          tags=(-t "${IMAGE}:${VERSION}")
+          # Pre-releases (a version with a/b/rc/dev, e.g. 0.2.0rc1) get only their exact tag.
+          if [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tags+=(-t "${IMAGE}:${VERSION%.*}" -t "${IMAGE}:latest")
+          fi
+          docker buildx imagetools create "${tags[@]}" "${IMAGE}@${DIGEST}"
+          docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+      - name: SBOM (syft, SPDX JSON)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ needs.image.outputs.name }}@${{ needs.image.outputs.digest }}
+          format: spdx-json
+          output-file: keyladder-${{ needs.dist.outputs.version }}.spdx.json
+          artifact-name: sbom.spdx.json
+          upload-release-assets: false # attached by the release job
+      - name: Attest build provenance (image)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-name: ${{ needs.image.outputs.name }}
+          subject-digest: ${{ needs.image.outputs.digest }}
+          push-to-registry: true
+      - name: Attest SBOM (image)
+        uses: actions/attest-sbom@bd218ad0dbcb3e146bd073d1d9c6d78e08aa8a0b # v2.4.0
+        with:
+          subject-name: ${{ needs.image.outputs.name }}
+          subject-digest: ${{ needs.image.outputs.digest }}
+          sbom-path: keyladder-${{ needs.dist.outputs.version }}.spdx.json
+          push-to-registry: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+      - name: Attest build provenance (sdist and wheel)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom
+          path: keyladder-${{ needs.dist.outputs.version }}.spdx.json
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [dist, image, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: sbom
+          path: sbom/
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.dist.outputs.version }}
+          IMAGE: ${{ needs.image.outputs.name }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          # The "## [VERSION]" section of CHANGELOG.md, up to the next "## [" heading.
+          awk -v v="${VERSION}" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no '## [${VERSION}]' section"
+            exit 1
+          fi
+          {
+            echo
+            echo "### Container image"
+            echo
+            echo "\`${IMAGE}:${VERSION}\` (\`${IMAGE}@${DIGEST}\`)"
+            echo
+            echo "Verify the image and the attached files: see docs/release.md (\"Verifying a release\")."
+          } >> notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.dist.outputs.version }}
+        run: |
+          prerelease=()
+          if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then prerelease=(--prerelease); fi
+          gh release create "${TAG}" dist/* sbom/*.spdx.json \
+            --verify-tag --title "Keyladder ${VERSION}" --notes-file notes.md "${prerelease[@]}"

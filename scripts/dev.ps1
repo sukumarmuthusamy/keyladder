@@ -1,7 +1,7 @@
 # Developer convenience targets for Windows PowerShell (same as the Makefile).
 #
 #   pwsh scripts/dev.ps1 bootstrap
-#   pwsh scripts/dev.ps1 restore -File .\data\backups\keyladder-backup-20260101T000000Z.zip [-Force]
+#   pwsh scripts/dev.ps1 restore -File .\data\backups\keyladder-backup-20260101T000000Z.klbak [-Force]
 param(
     [Parameter(Position = 0)]
     [ValidateSet("help", "bootstrap", "web", "dev", "test", "lint", "smoke", "backup", "restore")]
@@ -27,7 +27,7 @@ test       run the test suite
 lint       ruff check, ruff format --check, mypy (strict)
 smoke      Docker build/up/health/down (scripts/docker-smoke.ps1)
 backup     write a backup archive to data\backups
-restore    restore a backup: -File path\to\backup.zip [-Force] (stop the server first)
+restore    restore a backup: -File path\to\backup.klbak [-Force] (stop the server first)
 "@ | Write-Host
     }
     "bootstrap" { Run "uv" @("sync", "--locked"); Push-Location web; try { Run "npm" @("ci") } finally { Pop-Location } }
@@ -42,7 +42,7 @@ restore    restore a backup: -File path\to\backup.zip [-Force] (stop the server 
     "smoke" { & (Join-Path $PSScriptRoot "docker-smoke.ps1") }
     "backup" { Run "uv" @("run", "keyladder", "backup") }
     "restore" {
-        if (-not $File) { throw "usage: scripts/dev.ps1 restore -File path\to\backup.zip [-Force]" }
+        if (-not $File) { throw "usage: scripts/dev.ps1 restore -File path\to\backup.klbak [-Force]" }
         $restoreArgs = @("run", "keyladder", "restore", $File)
         if ($Force) { $restoreArgs += "--force" }
         Run "uv" $restoreArgs

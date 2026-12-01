@@ -1,0 +1,59 @@
+# Weekly dependency update pull requests, grouped so a week produces at most a few PRs per ecosystem.
+# Minor and patch updates are grouped; major updates arrive one PR each (they need a human look).
+# Security updates are grouped separately and are not held back by the weekly schedule.
+# Every PR runs the full CI (ci.yml): tests, lint, audits, the Docker smoke test and the secret scan.
+version: 2
+updates:
+  - package-ecosystem: uv # pyproject.toml + uv.lock
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    labels: [dependencies, python]
+    groups:
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      python-minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm # web/package.json + web/package-lock.json
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    labels: [dependencies, javascript]
+    groups:
+      web-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      web-minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions # .github/workflows/*.yml
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies, ci]
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Dockerfile (ARG base-image defaults) and compose.yaml. The digest-pinned base images used for releases
+  # live in .github/workflows/release.yml and are refreshed by hand (docs/release.md, "Base images").
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels: [dependencies, docker]
+    groups:
+      docker-images:
+        patterns: ["*"]

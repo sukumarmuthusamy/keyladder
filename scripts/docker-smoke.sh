@@ -50,8 +50,10 @@ echo "gateway: $status"
 echo "--- dashboard and setup link"
 code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/)
 [[ "$code" == "200" ]] || { echo "dashboard returned $code"; exit 1; }
-compose logs gateway | grep -q "setup?token=" || { echo "no setup link in logs"; exit 1; }
-compose logs gateway | grep -q "local peers enabled" || { echo "container-local notice missing"; exit 1; }
+# Read the logs once: `compose logs | grep -q` can fail under pipefail when grep exits early (SIGPIPE).
+logs=$(compose logs gateway 2>&1)
+grep -q "setup?token=" <<<"$logs" || { echo "no setup link in logs"; exit 1; }
+grep -q "local peers enabled" <<<"$logs" || { echo "container-local notice missing"; exit 1; }
 
 echo "--- non-root, private data dir"
 compose exec -T gateway sh -c 'id -u; stat -c "%a" /data' | tr '\n' ' '
