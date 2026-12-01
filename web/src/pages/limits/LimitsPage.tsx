@@ -174,7 +174,7 @@ export default function LimitsPage() {
             />
           </Panel>
         ) : null}
-        <div className={styles.grid3}>
+        <div className={l.cards}>
           {(limits.data?.items ?? []).map((x) => {
             const st = statusOf(x.id);
             return (
@@ -182,9 +182,12 @@ export default function LimitsPage() {
                 key={x.id}
                 title={x.name}
                 level={2}
+                pinActions
+                className={l.card}
                 description={
                   <>
-                    {scopeLabel(x.scope_type, x.scope_id, opts)} · {windowLabel(x)}
+                    {scopeLabel(x.scope_type, x.scope_id, opts)} ·{' '}
+                    <span className={l.nowrap}>{windowLabel(x)}</span>
                     {x.source === 'provider' ? ' · mirrors a provider limit' : ''}
                   </>
                 }

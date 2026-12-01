@@ -17,3 +17,21 @@
   border-radius: var(--radius);
   background: var(--surface);
 }
+/* Limit cards: one grid, every card in a row the same height, header layout identical on each. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+}
+.card > :last-child {
+  flex: 1;
+}
+/* "rolling 60 s" / "per day" never splits across lines. */
+.nowrap {
+  white-space: nowrap;
+}

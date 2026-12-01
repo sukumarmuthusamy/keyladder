@@ -2,10 +2,11 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { ScrollText } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { listTraces } from '@/api/endpoints';
+import { exportTraces, listTraces } from '@/api/endpoints';
 import { useNameLookups } from '@/api/lookups';
 import { useKeys, useProjects, useProviders } from '@/api/queries';
 import type { TraceSummary } from '@/api/types';
+import { ExportButton } from '@/components/shell/ExportButton';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +20,7 @@ import { formatMicroUsd } from '@/lib/domain';
 import { formatDuration, formatShort } from '@/lib/format';
 import styles from '../pages.module.css';
 import { Confidence, TraceStatus } from './traceUi';
+import ts from './traces.module.css';
 
 interface Filters {
   status: string;
@@ -27,6 +29,7 @@ interface Filters {
   provider: string;
   route_name: string;
   since: string;
+  until: string;
 }
 
 const EMPTY: Filters = {
@@ -36,6 +39,7 @@ const EMPTY: Filters = {
   provider: '',
   route_name: '',
   since: '',
+  until: '',
 };
 
 export default function TracesPage() {
@@ -50,7 +54,12 @@ export default function TracesPage() {
     Object.entries({
       ...filters,
       since: filters.since ? new Date(filters.since).toISOString() : '',
+      until: filters.until ? new Date(filters.until).toISOString() : '',
     }).filter(([, v]) => v),
+  );
+  // The export supports the time range, status and project filters.
+  const exportQuery = Object.fromEntries(
+    Object.entries(query).filter(([k]) => ['since', 'until', 'status', 'project_id'].includes(k)),
   );
   const traces = useInfiniteQuery({
     queryKey: ['traces', 'list', query],
@@ -66,7 +75,18 @@ export default function TracesPage() {
       <PageHeader
         title="Traces"
         description="Every authenticated /v1 request with its routing decision, attempts and usage."
+        actions={
+          <ExportButton
+            label="Export JSONL"
+            fallbackName="keyladder-traces.jsonl"
+            run={() => exportTraces(exportQuery)}
+          />
+        }
       />
+      <p className={styles.small}>
+        Export: one trace per line for the applied time range, status and project filters. Metadata
+        only: never prompts, responses, captured content or secrets.
+      </p>
       <div className={styles.stack}>
         <Panel>
           <form
@@ -129,6 +149,13 @@ export default function TracesPage() {
                 onChange={(e) => setDraft({ ...draft, since: e.target.value })}
               />
             </FormField>
+            <FormField label="Until">
+              <Input
+                type="datetime-local"
+                value={draft.until}
+                onChange={(e) => setDraft({ ...draft, until: e.target.value })}
+              />
+            </FormField>
             <div className={styles.toolbarEnd}>
               <Button
                 onClick={() => {
@@ -152,7 +179,7 @@ export default function TracesPage() {
             error={traces.error}
             onRetry={() => void traces.refetch()}
             rows={rows}
-            getRowId={(t) => t.id}
+            getRowId={(r) => r.id}
             empty={
               <EmptyState
                 compact
@@ -168,70 +195,77 @@ export default function TracesPage() {
                 id: 'time',
                 header: 'Time',
                 rowHeader: true,
-                cell: (t) => (
-                  <Link to={`/traces/${t.id}`}>
-                    {formatShort(t.created_at)}
-                    <span className="sr-only"> — trace {t.id}</span>
+                cell: (r) => (
+                  <Link to={`/traces/${r.id}`} className={ts.nowrap}>
+                    {formatShort(r.created_at)}
+                    <span className="sr-only"> — trace {r.id}</span>
                   </Link>
                 ),
               },
-              { id: 'status', header: 'Status', cell: (t) => <TraceStatus status={t.status} /> },
+              { id: 'status', header: 'Status', cell: (r) => <TraceStatus status={r.status} /> },
               {
                 id: 'route',
                 header: 'Requested',
-                cell: (t) => (
-                  <span className={styles.nameCell}>
-                    <code>{t.requested_model ?? '—'}</code>
-                    <span>
-                      {t.route_name
-                        ? `route ${t.route_name}${t.strategy ? ` · ${t.strategy}` : ''}`
-                        : (t.error_code ?? '')}
+                cell: (r) => {
+                  const detail = r.route_name
+                    ? `route ${r.route_name}${r.strategy ? ` · ${r.strategy}` : ''}`
+                    : (r.error_code ?? '');
+                  return (
+                    <span className={ts.idCell}>
+                      <code title={r.requested_model ?? undefined}>{r.requested_model ?? '—'}</code>
+                      {detail ? <span title={detail}>{detail}</span> : null}
                     </span>
-                  </span>
-                ),
+                  );
+                },
               },
               {
                 id: 'served',
                 header: 'Served by',
-                cell: (t) =>
-                  t.provider_slug ? (
-                    <span className={styles.nameCell}>
-                      <span>
-                        {t.provider_slug}/{names.model(t.model_id)}
-                      </span>
-                      <span>{names.credential(t.credential_id)}</span>
+                cell: (r) => {
+                  if (!r.provider_slug) return <span className={styles.muted}>—</span>;
+                  // The model id first (it is what differs between rows), provider and credential below.
+                  const model = names.model(r.model_id);
+                  const via = `${r.provider_slug} · ${names.credential(r.credential_id)}`;
+                  return (
+                    <span className={ts.idCell}>
+                      <span title={`${r.provider_slug}/${model}`}>{model}</span>
+                      <span title={via}>{via}</span>
                     </span>
-                  ) : (
-                    <span className={styles.muted}>—</span>
-                  ),
+                  );
+                },
               },
               {
                 id: 'attempts',
                 header: 'Attempts',
                 align: 'end',
-                cell: (t) =>
-                  t.attempts_count > 1 ? (
-                    <Badge tone="warning">{t.attempts_count} · fallback</Badge>
+                cell: (r) =>
+                  r.attempts_count > 1 ? (
+                    <Badge tone="warning">{r.attempts_count} · fallback</Badge>
                   ) : (
-                    t.attempts_count
+                    r.attempts_count
                   ),
               },
               {
                 id: 'tokens',
                 header: 'Tokens in/out',
                 align: 'end',
-                hideWhenCollapsed: true,
-                cell: (t) =>
-                  t.input_tokens === null ? '—' : `${t.input_tokens} / ${t.output_tokens ?? '—'}`,
+                hideWhenNarrow: true,
+                cell: (r) => (
+                  <span className={ts.nowrap}>
+                    {r.input_tokens === null
+                      ? '—'
+                      : `${r.input_tokens} / ${r.output_tokens ?? '—'}`}
+                  </span>
+                ),
               },
               {
                 id: 'cost',
                 header: 'Cost',
                 align: 'end',
                 hideWhenCollapsed: true,
-                cell: (t) => (
-                  <span className={styles.row}>
-                    {formatMicroUsd(t.cost_micro)} <Confidence value={t.cost_confidence} />
+                cell: (r) => (
+                  <span className={ts.cost}>
+                    {formatMicroUsd(r.cost_micro)} <Confidence value={r.cost_confidence} />
                   </span>
                 ),
               },
@@ -239,7 +273,11 @@ export default function TracesPage() {
                 id: 'ms',
                 header: 'Total',
                 align: 'end',
-                cell: (t) => (t.total_ms === null ? '—' : formatDuration(t.total_ms)),
+                cell: (r) => (
+                  <span className={ts.nowrap}>
+                    {r.total_ms === null ? '—' : formatDuration(r.total_ms)}
+                  </span>
+                ),
               },
             ]}
           />

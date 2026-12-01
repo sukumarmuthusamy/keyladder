@@ -184,6 +184,23 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* Playground reply: rendered Markdown (or the raw text) in a scrollable box. */
+.reply {
+  max-height: 360px;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.replyRaw {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 .chips {
   display: flex;
   flex-wrap: wrap;

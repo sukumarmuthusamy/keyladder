@@ -1,0 +1,63 @@
+/* Rendered model output: compact prose rhythm inside a bordered, scrollable reply box. */
+.markdown {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.markdown ul,
+.markdown ol {
+  display: grid;
+  gap: 2px;
+  padding-left: 1.4em;
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ul ul {
+  list-style: circle;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li > p + p,
+.markdown li > ul,
+.markdown li > ol,
+.markdown li > pre {
+  margin-top: var(--space-1);
+}
+.markdown li::marker {
+  color: var(--text-3);
+}
+.markdown :not(pre) > code {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  font-size: 0.9em;
+}
+.markdown strong {
+  font-weight: var(--weight-semibold);
+}
+.markdown hr {
+  width: 100%;
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.heading {
+  margin-top: var(--space-1);
+}
+.codeBlock {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

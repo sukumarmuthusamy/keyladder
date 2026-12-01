@@ -99,6 +99,59 @@ function RouteScope({
   );
 }
 
+type KeyEndpoint = 'chat' | 'messages' | 'embeddings' | 'models';
+const KEY_ENDPOINTS: { value: KeyEndpoint; label: string }[] = [
+  { value: 'chat', label: 'Chat completions (/v1/chat/completions)' },
+  { value: 'messages', label: 'Anthropic messages (/v1/messages)' },
+  { value: 'embeddings', label: 'Embeddings (/v1/embeddings)' },
+  { value: 'models', label: 'Model list (/v1/models)' },
+];
+
+/** `/v1` endpoints a key may call; null = all (fresh-eyes review m6). */
+function EndpointScope({
+  value,
+  onChange,
+}: {
+  value: KeyEndpoint[] | null;
+  onChange: (v: KeyEndpoint[] | null) => void;
+}) {
+  return (
+    <fieldset className={styles.fieldset}>
+      <legend>Endpoints this key may call</legend>
+      <Checkbox
+        label="All endpoints"
+        checked={value === null}
+        onChange={(e) => onChange(e.target.checked ? null : [])}
+      />
+      {value !== null
+        ? KEY_ENDPOINTS.map((ep) => (
+            <Checkbox
+              key={ep.value}
+              label={ep.label}
+              checked={value.includes(ep.value)}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked ? [...value, ep.value] : value.filter((x) => x !== ep.value),
+                )
+              }
+            />
+          ))
+        : null}
+      {value !== null && value.length === 0 ? (
+        <p className={styles.small}>No endpoint selected: the key will be refused everywhere.</p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function parseCost(text: string): number | null {
+  const n = Number(text);
+  return text.trim() === '' || !Number.isFinite(n) ? null : Math.max(0, Math.floor(n));
+}
+
+const COST_HELP =
+  'Optional per-request ceiling in micro-USD (1,000,000 = $1). Paid candidates whose estimated maximum cost is higher are skipped. Empty = none.';
+
 type Dlg =
   | { kind: 'project'; project: Project | null }
   | { kind: 'delete-project'; project: Project }
@@ -630,6 +683,8 @@ function KeyForm({
   const [expires, setExpires] = useState('');
   const [routes, setRoutes] = useState<string[] | null>(null);
   const [models, setModels] = useState('');
+  const [endpoints, setEndpoints] = useState<KeyEndpoint[] | null>(null);
+  const [maxCost, setMaxCost] = useState('');
   const m = useApiMutation(createKey, {
     sensitive: true,
     invalidate: [qk.keysAll],
@@ -655,6 +710,8 @@ function KeyForm({
             expires_at: expires ? new Date(expires).toISOString() : null,
             allowed_routes: routes,
             allowed_models: list.length ? list : null,
+            allowed_endpoints: endpoints,
+            max_cost_micro_usd: parseCost(maxCost),
           },
           {
             onSuccess: (r) => {
@@ -696,6 +753,14 @@ function KeyForm({
         help="Optional, space or comma separated (provider/model_id). Empty = any model the routes allow."
       >
         <Input value={models} onChange={(e) => setModels(e.target.value)} mono />
+      </FormField>
+      <EndpointScope value={endpoints} onChange={setEndpoints} />
+      <FormField
+        label="Max cost per request (micro-USD)"
+        error={errs.max_cost_micro_usd}
+        help={COST_HELP}
+      >
+        <Input type="number" min={0} value={maxCost} onChange={(e) => setMaxCost(e.target.value)} />
       </FormField>
       <div className={styles.formRow}>
         <FormField label="Expires" error={errs.expires_at}>
@@ -759,6 +824,14 @@ function EditKeyForm({
   const [routes, setRoutes] = useState<string[] | null>(k.allowed_routes);
   const [models, setModels] = useState((k.allowed_models ?? []).join(' '));
   const [reserve, setReserve] = useState(k.may_use_reserve);
+  const [endpoints, setEndpoints] = useState<KeyEndpoint[] | null>(
+    (k.allowed_endpoints as KeyEndpoint[] | null | undefined) ?? null,
+  );
+  const [maxCost, setMaxCost] = useState(
+    k.max_cost_micro_usd === null || k.max_cost_micro_usd === undefined
+      ? ''
+      : String(k.max_cost_micro_usd),
+  );
   const m = useApiMutation(
     () => {
       const list = models.split(/[\s,]+/).filter(Boolean);
@@ -766,6 +839,8 @@ function EditKeyForm({
         name: name.trim(),
         allowed_routes: routes,
         allowed_models: list.length ? list : null,
+        allowed_endpoints: endpoints,
+        max_cost_micro_usd: parseCost(maxCost),
         may_use_reserve: reserve,
       });
     },
@@ -792,6 +867,10 @@ function EditKeyForm({
       />
       <FormField label="Allowed concrete models" help="Space or comma separated. Empty = any.">
         <Input value={models} onChange={(e) => setModels(e.target.value)} mono />
+      </FormField>
+      <EndpointScope value={endpoints} onChange={setEndpoints} />
+      <FormField label="Max cost per request (micro-USD)" help={COST_HELP}>
+        <Input type="number" min={0} value={maxCost} onChange={(e) => setMaxCost(e.target.value)} />
       </FormField>
       <Checkbox
         label="May use protected reserves"

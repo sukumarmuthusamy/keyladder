@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react';
+import { ChevronRight, Download } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { downloadEvalReport } from '@/api/endpoints';
@@ -65,8 +65,7 @@ export default function EvalRunPage() {
                       },
                       {
                         label: 'Selection',
-                        value: r.scenario_ids.length ? r.scenario_ids.join(', ') : 'all scenarios',
-                        mono: true,
+                        value: <Selection ids={r.scenario_ids} runId={r.id} />,
                       },
                       {
                         label: 'Options',
@@ -283,5 +282,39 @@ function ScenarioResults({ results }: { results: EvalScenarioResult[] }) {
         })}
       </ul>
     </Panel>
+  );
+}
+
+/** Up to this many selected scenarios are listed inline; more collapse to "N scenarios". */
+const INLINE_SELECTION = 3;
+
+/** The run's scenario selection: a count with a disclosure instead of a wall of ids. */
+function Selection({ ids, runId }: { ids: string[]; runId: string }) {
+  const [open, setOpen] = useState(false);
+  if (!ids.length) return <>all scenarios</>;
+  if (ids.length <= INLINE_SELECTION) return <span className={styles.mono}>{ids.join(', ')}</span>;
+  const listId = `selection-${runId}`;
+  return (
+    <div className={e.selection}>
+      <button
+        type="button"
+        className={e.disclosure}
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronRight size={14} aria-hidden="true" className={e.chevron} />
+        {ids.length} scenarios
+      </button>
+      {open ? (
+        <ul id={listId} className={e.selectionList} aria-label="Selected scenarios">
+          {ids.map((id) => (
+            <li key={id}>
+              <code>{id}</code>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   );
 }

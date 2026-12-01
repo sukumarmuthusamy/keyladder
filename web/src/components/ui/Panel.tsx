@@ -8,6 +8,11 @@ export interface PanelProps {
   description?: ReactNode;
   /** Buttons/links aligned to the header's end. */
   actions?: ReactNode;
+  /**
+   * Keep `actions` on the title's first line whatever the title/description length (the text wraps
+   * instead). Use it for grids of cards, so every card's header has the same layout.
+   */
+  pinActions?: boolean;
   /** Heading level for the title (default 2). */
   level?: 2 | 3;
   /** `flush` removes body padding (for tables and lists that bring their own). */
@@ -21,6 +26,7 @@ export function Panel({
   title,
   description,
   actions,
+  pinActions = false,
   level = 2,
   padding = 'md',
   className,
@@ -34,7 +40,7 @@ export function Panel({
   if (!title) return <div className={cx(styles.panel, className)}>{body}</div>;
   return (
     <section className={cx(styles.panel, className)} aria-labelledby={id}>
-      <header className={styles.header}>
+      <header className={cx(styles.header, pinActions && styles.pinned)}>
         <div className={styles.titles}>
           <H id={id} className={styles.title}>
             {title}

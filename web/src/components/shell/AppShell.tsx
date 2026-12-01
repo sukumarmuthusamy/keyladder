@@ -28,7 +28,9 @@ export function AppShell() {
       first.current = false;
       return;
     }
-    main.current?.focus({ preventScroll: false });
+    // preventScroll + scroll to top: focusing with scrolling nudged short windows down and hid the title.
+    main.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
   }, [location.pathname]);
 
   return (

@@ -2,7 +2,14 @@ import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { isApiError } from '@/api/client';
-import { changePassword, getMe, listSessions, patchSettings, revokeSession } from '@/api/endpoints';
+import {
+  changePassword,
+  getMe,
+  listSessions,
+  patchSettings,
+  purgeContent,
+  revokeSession,
+} from '@/api/endpoints';
 import { qk, useApiMutation, useSettings } from '@/api/queries';
 import type { SessionOut, SettingsPatch } from '@/api/types';
 import type { SettingsValues } from '@/api/untyped';
@@ -101,9 +108,34 @@ export default function SettingsPage() {
                       on ? setConfirm({ kind: 'capture' }) : set({ content_capture: false })
                     }
                     label="Content capture"
-                    description={`${d.content_capture ?? ''} Note: this gateway version does not capture content yet; the setting is stored but has no effect.`}
+                    description="Store the request messages and response text of each chat and messages request with its trace, for debugging. Off by default."
                     pending={save.isPending}
                   />
+                  <p
+                    className={`${styles.callout} ${v.content_capture ? styles.calloutDanger : styles.calloutWarn}`}
+                    role="note"
+                  >
+                    <TriangleAlert size={16} aria-hidden="true" />
+                    <span>
+                      <strong>
+                        {v.content_capture
+                          ? 'Content capture is ON: prompts and responses are being stored.'
+                          : 'Captured content is sensitive.'}
+                      </strong>{' '}
+                      Prompts often contain personal data and secrets. Known provider keys, the
+                      caller’s virtual key and common key formats are replaced with [REDACTED]
+                      before storage, but anything else your users send is stored as sent and is
+                      readable by anyone with dashboard access. Captured content is deleted after{' '}
+                      {v.content_capture_retention_hours ?? 24} h, never exported, and embeddings
+                      are never captured. It is never exported or included in backups.
+                    </span>
+                  </p>
+                  <CaptureRetention
+                    hours={v.content_capture_retention_hours ?? 24}
+                    onSave={(h) => set({ content_capture_retention_hours: h })}
+                    pending={save.isPending}
+                  />
+                  <PurgeContent />
                   <RetentionForm
                     trace={v.trace_retention_days ?? 14}
                     audit={v.audit_retention_days ?? 90}
@@ -157,10 +189,11 @@ export default function SettingsPage() {
                   if (!o) setConfirm(null);
                 }}
                 title="Turn on content capture?"
-                description="When implemented, prompts and responses would be stored in traces in plain text, including anything sensitive your users send."
+                description="The request messages and response text of every chat and messages request are stored with its trace, including anything sensitive your users send."
                 consequences={[
-                  'Stored content is kept for the trace retention period',
-                  'Anyone with dashboard access can read it',
+                  `Content is kept for ${v.content_capture_retention_hours ?? 24} hours, then deleted automatically`,
+                  'Known keys are redacted; any other personal or secret data is stored as sent',
+                  'Anyone with dashboard access can read it; you can purge it at any time',
                 ]}
                 confirmLabel="Turn on capture"
                 onConfirm={async () => {
@@ -172,6 +205,71 @@ export default function SettingsPage() {
         }}
       </QueryView>
     </>
+  );
+}
+
+function CaptureRetention({
+  hours,
+  onSave,
+  pending,
+}: {
+  hours: number;
+  onSave: (h: number) => void;
+  pending: boolean;
+}) {
+  const [h, setH] = useState(String(hours));
+  const n = Number(h);
+  const error =
+    !Number.isInteger(n) || n < 1 || n > 168 ? 'A whole number of hours, 1 to 168.' : undefined;
+  return (
+    <form
+      className={styles.toolbar}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!error) onSave(n);
+      }}
+    >
+      <FormField
+        label="Keep captured content (hours)"
+        help="Default 24. The trace metadata keeps its own retention."
+        error={error}
+      >
+        <Input type="number" min={1} max={168} value={h} onChange={(e) => setH(e.target.value)} />
+      </FormField>
+      <div className={styles.toolbarEnd}>
+        <Button type="submit" pending={pending} disabled={Boolean(error)}>
+          Save content retention
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function PurgeContent() {
+  const [open, setOpen] = useState(false);
+  const purge = useApiMutation(() => purgeContent(), {
+    invalidate: [qk.tracesAll, ['trace']],
+    success: (r) => `Purged captured content of ${r.purged} trace(s)`,
+  });
+  return (
+    <div className={styles.row}>
+      <Button variant="destructive" onClick={() => setOpen(true)}>
+        Purge captured content now
+      </Button>
+      <span className={styles.small}>Traces keep their metadata; only captured content goes.</span>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Purge all captured content?"
+        description="Every stored prompt and response is deleted now. This cannot be undone."
+        confirmLabel="Purge content"
+        destructive
+        onConfirm={async () => {
+          await purge.mutateAsync(undefined);
+        }}
+      />
+    </div>
   );
 }
 

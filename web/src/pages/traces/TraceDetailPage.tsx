@@ -2,7 +2,7 @@ import { CircleAlert, Scissors } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { useNameLookups } from '@/api/lookups';
 import { useTrace } from '@/api/queries';
-import type { TraceDetail } from '@/api/types';
+import type { CapturedContent as CapturedContentT, TraceDetail } from '@/api/types';
 import type { Decision, DecisionAttempt, Requirements } from '@/api/untyped';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -150,6 +150,12 @@ export default function TraceDetailPage() {
                       ...(d.error_message ? [{ label: 'Error', value: d.error_message }] : []),
                       ...(t.first_byte_ms !== null
                         ? [{ label: 'First byte', value: formatDuration(t.first_byte_ms) }]
+                        : []),
+                      ...(t.upstream_ms !== null && t.upstream_ms !== undefined
+                        ? [{ label: 'Upstream time', value: formatDuration(t.upstream_ms) }]
+                        : []),
+                      ...(t.overhead_ms !== null && t.overhead_ms !== undefined
+                        ? [{ label: 'Gateway overhead', value: formatDuration(t.overhead_ms) }]
                         : []),
                       ...(t.client_request_id
                         ? [{ label: 'Client request id', value: t.client_request_id, mono: true }]
@@ -345,6 +351,8 @@ export default function TraceDetailPage() {
                 )}
               </Panel>
 
+              {t.captured_content ? <CapturedContent content={t.captured_content} /> : null}
+
               {d.plan?.explain?.length ? (
                 <Panel title="Planner explanation">
                   {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region */}
@@ -358,5 +366,27 @@ export default function TraceDetailPage() {
         }}
       </QueryView>
     </>
+  );
+}
+
+/** Opt-in captured content: shown only when the trace has some (scrubbed, short retention). */
+function CapturedContent({ content }: { content: CapturedContentT }) {
+  return (
+    <Panel
+      title="Captured content"
+      description={`Content capture is on. Known secrets were replaced with [REDACTED] before storage. Deleted ${formatShort(content.expires_at)}.`}
+    >
+      <div className={styles.stackSm}>
+        {content.truncated ? <p className={styles.small}>Truncated to the size cap.</p> : null}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region */}
+        <pre className={styles.pre} tabIndex={0} aria-label="Captured request messages">
+          {content.request_messages ? JSON.stringify(content.request_messages, null, 2) : '—'}
+        </pre>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region */}
+        <pre className={styles.pre} tabIndex={0} aria-label="Captured response text">
+          {content.response_text ?? '(no response)'}
+        </pre>
+      </div>
+    </Panel>
   );
 }

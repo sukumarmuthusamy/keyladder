@@ -28,6 +28,28 @@ const columns: Column<R>[] = [
 const names = () => screen.getAllByRole('rowheader').map((c) => c.textContent);
 
 describe('DataTable', () => {
+  it('marks hideWhenNarrow columns (header and cells) for the narrow-container rule', () => {
+    renderUi(
+      <DataTable
+        caption="Requests"
+        columns={[
+          ...columns,
+          { id: 'extra', header: 'Extra', cell: () => 'x', hideWhenNarrow: true },
+        ]}
+        rows={rows}
+        getRowId={(r) => r.id}
+        empty={null}
+      />,
+    );
+    expect(screen.getByRole('columnheader', { name: 'Extra' }).className).toMatch(/narrowHidden/);
+    const cells = screen.getAllByText('x');
+    expect(cells).toHaveLength(3);
+    for (const c of cells) expect(c.className).toMatch(/narrowHidden/);
+    expect(screen.getByRole('columnheader', { name: /Priority/ }).className).not.toMatch(
+      /narrowHidden/,
+    );
+  });
+
   it('sorts client-side with aria-sort and keyboard-operable headers', async () => {
     const { user, container } = renderUi(
       <DataTable

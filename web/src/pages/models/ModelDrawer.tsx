@@ -17,6 +17,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { formatPricePerMtok } from '@/lib/domain';
 import styles from '../pages.module.css';
+import { CapabilityCheck } from './CapabilityCheck';
 import { ALL_CAPS, effectiveOf, overridesOf } from './effective';
 
 const STATES: CapabilityValue['state'][] = [
@@ -51,6 +52,11 @@ export function ModelDrawer({ model, onClose }: { model: Model | null; onClose: 
               value: 'overrides',
               label: 'Overrides',
               content: <OverridesForm model={model} onDone={onClose} />,
+            },
+            {
+              value: 'check',
+              label: 'Check capabilities',
+              content: <CapabilityCheck model={model} />,
             },
           ]}
         />

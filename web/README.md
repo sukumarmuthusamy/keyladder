@@ -83,7 +83,7 @@ npm run test:e2e
 KEYLADDER_SCREENS_DIR=/tmp/keyladder-screens npm run test:e2e          # also write light/dark screenshots
 ```
 
-Requirements: `uv` and the Python project synced at the repo root (`uv sync`), and `curl`.
+Requirements: `uv` and the Python project synced at the repo root (`uv sync --locked`), and `curl`.
 
 ## Accessibility
 

@@ -136,3 +136,50 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+/* Run detail "Selection": a count that discloses the scenario ids. */
+.selection {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.disclosure:hover {
+  color: var(--accent-hover);
+}
+.chevron {
+  transition: transform 120ms ease;
+}
+.disclosure[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+.selectionList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.selectionList code {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+}

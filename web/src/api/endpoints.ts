@@ -2,7 +2,7 @@
  * Admin API endpoint functions, one per operation in the backend OpenAPI schema. Request/response types
  * come from schema.gen.ts via types.ts; free-form responses use untyped.ts.
  */
-import { apiDownload, apiRequest, setCsrfToken } from './client';
+import { apiDownload, apiRequest, apiStream, setCsrfToken } from './client';
 import type { QueryValue } from './client';
 import type {
   Assignment,
@@ -19,10 +19,15 @@ import type {
   EvalRunDetail,
   EvalScenarioList,
   HealthOverview,
+  LatencyReport,
   PlaygroundIn,
   PlaygroundOut,
+  ProbeIn,
+  ProbeOut,
+  PurgeOut,
   CustomProviderCreate,
   DiscoverResult,
+  DraftIn,
   KeyCreate,
   KeyUpdate,
   KeyWithToken,
@@ -45,6 +50,8 @@ import type {
   Provider,
   ProviderList,
   ProviderPatch,
+  PublishCheckResult,
+  PublishIn,
   ResolveIn,
   Route,
   RouteCreate,
@@ -195,6 +202,16 @@ export const listModels = (query: Q = {}, signal?: AbortSignal) =>
   apiRequest<Page<Model>>(`${A}/models`, { query: { limit: 500, ...query }, signal });
 export const patchModel = (id: string, body: ModelPatch) =>
   apiRequest<Model>(`${A}/models/${enc(id)}`, { method: 'PATCH', body });
+/**
+ * Capability probes (same engine as `keyladder live-check --probe`). `dry_run` returns the plan without
+ * any probe; running needs `consent: true`. Paid targets are refused server-side.
+ */
+export const probeModel = (id: string, body: ProbeIn) =>
+  apiRequest<ProbeOut>(`${A}/models/${enc(id)}/probe`, {
+    method: 'POST',
+    body,
+    timeoutMs: 300_000,
+  });
 
 // ── routes ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -208,6 +225,20 @@ export const deleteRoute = (id: string) =>
   apiRequest(`${A}/routes/${enc(id)}`, { method: 'DELETE' });
 export const listRouteVersions = (id: string, signal?: AbortSignal) =>
   apiRequest<RouteVersion[]>(`${A}/routes/${enc(id)}/versions`, { signal });
+/** Save the route's draft: never routed until published (ADR 0010). */
+export const saveRouteDraft = (id: string, body: DraftIn) =>
+  apiRequest<Route>(`${A}/routes/${enc(id)}/draft`, { method: 'PUT', body });
+export const discardRouteDraft = (id: string) =>
+  apiRequest<Route>(`${A}/routes/${enc(id)}/draft`, { method: 'DELETE' });
+/** Publish validation + synthetic checks on the saved draft, without publishing. */
+export const checkRouteDraft = (id: string, projectId?: string) =>
+  apiRequest<PublishCheckResult>(`${A}/routes/${enc(id)}/draft/check`, {
+    method: 'POST',
+    body: projectId ? { project_id: projectId } : {},
+  });
+/** Publish the saved draft (comment required); 422 publish_checks_failed lists every check. */
+export const publishRoute = (id: string, body: PublishIn) =>
+  apiRequest<Route>(`${A}/routes/${enc(id)}/publish`, { method: 'POST', body });
 export const rollbackRoute = (id: string, version: number, comment: string) =>
   apiRequest<Route>(`${A}/routes/${enc(id)}/rollback`, {
     method: 'POST',
@@ -263,6 +294,9 @@ export const getLimitStatus = (query: Q = {}, signal?: AbortSignal) =>
   });
 export const getUsageSummary = (query: Q, signal?: AbortSignal) =>
   apiRequest<UsageSummary>(`${A}/usage/summary`, { query, signal });
+/** p50/p95 latency, upstream time and gateway overhead (default window: the last 24 h). */
+export const getLatency = (query: Q = {}, signal?: AbortSignal) =>
+  apiRequest<LatencyReport>(`${A}/usage/latency`, { query, signal });
 export const listUncertain = (signal?: AbortSignal) =>
   apiRequest<LedgerEntry[]>(`${A}/ledger/uncertain`, { query: { limit: 1000 }, signal });
 export const resolveLedgerEntry = (id: string, body: ResolveIn) =>
@@ -278,6 +312,9 @@ export const getTrace = (id: string, signal?: AbortSignal) =>
   apiRequest<TraceDetail>(`${A}/traces/${enc(id)}`, { signal });
 export const listAudit = (query: Q = {}, signal?: AbortSignal) =>
   apiRequest<CursorPage<AuditEvent>>(`${A}/audit`, { query, signal });
+/** JSON Lines, metadata only (never captured content or secrets); audited server-side. */
+export const exportTraces = (query: Q = {}) => apiDownload(`${A}/traces/export`, query);
+export const exportAudit = (query: Q = {}) => apiDownload(`${A}/audit/export`, query);
 
 export const getDeploymentHealth = (query: Q = {}, signal?: AbortSignal) =>
   apiRequest<HealthOverview>(`${A}/health/deployments`, { query, signal });
@@ -293,6 +330,9 @@ export const runPlayground = (body: PlaygroundIn, signal?: AbortSignal) =>
     signal,
     timeoutMs: 180_000,
   });
+/** The same request with `stream: true`: returns the SSE response (status already checked). */
+export const streamPlayground = (body: PlaygroundIn, signal?: AbortSignal) =>
+  apiStream(`${A}/playground`, { ...body, stream: true }, signal);
 
 // ── settings & system ─────────────────────────────────────────────────────────────────────────────
 
@@ -300,6 +340,8 @@ export const getSettings = (signal?: AbortSignal) =>
   apiRequest<SettingsOut>(`${A}/settings`, { signal });
 export const patchSettings = (body: SettingsPatch) =>
   apiRequest<SettingsOut>(`${A}/settings`, { method: 'PATCH', body });
+/** Delete every captured-content row now (trace metadata stays). */
+export const purgeContent = () => apiRequest<PurgeOut>(`${A}/content/purge`, { method: 'POST' });
 export const removeDemo = () =>
   apiRequest<Record<string, unknown>>(`${A}/demo`, { method: 'DELETE' });
 

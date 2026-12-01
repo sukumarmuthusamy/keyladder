@@ -79,6 +79,7 @@ const REASONS: Record<string, string> = {
   circuit_half_open_busy: 'Circuit probe already in flight',
   cooldown: 'In cooldown (rate limit or quota)',
   limit_exhausted: 'A Keyladder limit is exhausted',
+  cost_ceiling_exceeded: 'Estimated cost above the route or key cost ceiling',
 };
 
 export function reasonText(code: string): string {
@@ -95,6 +96,8 @@ export function planErrorText(code: string): string {
   switch (code) {
     case 'model_not_found':
       return 'No route or model has this name.';
+    case 'model_not_served':
+      return 'The model is known, but no enabled credential serves it.';
     case 'route_not_allowed_for_key':
       return 'This key or project may not use this route.';
     case 'kill_switch':

@@ -28,7 +28,7 @@ export function KeyValue({ items, layout = 'inline', className }: KeyValueProps)
         <div className={styles.row} key={i}>
           <dt className={styles.label}>{item.label}</dt>
           <dd className={cx(styles.value, item.mono && styles.mono)}>
-            <span className={styles.valueText}>{item.value}</span>
+            <div className={styles.valueText}>{item.value}</div>
             {item.copyValue ? (
               <CopyButton value={item.copyValue} what={item.copyWhat ?? 'value'} />
             ) : null}

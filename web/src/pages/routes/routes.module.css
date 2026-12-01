@@ -31,3 +31,27 @@
   flex-direction: column;
   gap: 2px;
 }
+.diff {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-x: auto;
+  white-space: pre;
+}
+.same {
+  color: var(--text-3);
+}
+.add {
+  display: block;
+  background: color-mix(in srgb, var(--success, #2e7d32) 14%, transparent);
+}
+.del {
+  display: block;
+  background: color-mix(in srgb, var(--danger, #c62828) 14%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}

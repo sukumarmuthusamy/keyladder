@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { QueryClient } from '@tanstack/react-query';
+import { expectNoAxeViolations } from '@/test/axe';
 import { fakeGateway, jsonResponse, renderApp } from '@/test/app';
 
 const page = <T,>(items: T[]) => ({ items, total: items.length, limit: 500, offset: 0 });
@@ -225,5 +226,71 @@ describe('upstream text is rendered as text, never as HTML', () => {
     );
     expect(container.querySelector('img')).toBeNull();
     expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+});
+
+describe('Playground replies render a safe Markdown subset', () => {
+  const project = {
+    id: 'p1',
+    slug: 'app',
+    name: 'App',
+    description: '',
+    default_route: null,
+    allowed_routes: null,
+    may_use_reserve: false,
+    enabled: true,
+    created_at: '2026-11-27T00:00:00Z',
+    updated_at: '2026-11-27T00:00:00Z',
+  };
+  const reply = (content: string) => ({
+    trace_id: 'req_md',
+    response: {
+      object: 'chat.completion',
+      choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+    },
+    served_by: { route: 'auto', provider: 'groq', model: 'm', credential: 'c', attempts: 1 },
+  });
+
+  it('shows <img onerror> and <script> in a reply as text, and renders bold, code and lists', async () => {
+    const content = [
+      "It's currently **17°C with light rain** in Lisbon.",
+      '',
+      'Payloads: <img src=x onerror=alert(1)> <script>alert(1)</script>',
+      '',
+      '- use `get_weather`',
+      '- then answer',
+      '',
+      '```',
+      '<b>not bold</b>',
+      '```',
+    ].join('\n');
+    const { user, container } = renderApp(
+      '/playground',
+      fakeGateway({
+        '/admin/api/projects': { items: [project], total: 1, limit: 500, offset: 0 },
+        '/admin/api/playground': () => jsonResponse(200, reply(content)),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Send' }));
+    const message = await screen.findByRole('group', { name: 'Assistant message, turn 1' });
+    expect(message).toHaveTextContent("It's currently 17°C with light rain in Lisbon.");
+    expect(within(message).getByText('17°C with light rain').tagName).toBe('STRONG');
+    expect(message).toHaveTextContent('<img src=x onerror=alert(1)> <script>alert(1)</script>');
+    expect(within(message).getByText('get_weather').tagName).toBe('CODE');
+    expect(within(message).getAllByRole('listitem')).toHaveLength(2);
+    expect(message.querySelector('pre code')).toHaveTextContent('<b>not bold</b>');
+    expect(container.querySelector('img, script:not([src])')).toBeNull();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+    expect(message.querySelector('b')).toBeNull();
+
+    // The raw view shows the reply exactly as received, still as text.
+    const raw = screen.getByRole('button', { name: 'Raw text' });
+    expect(raw).toHaveAttribute('aria-pressed', 'false');
+    await user.click(raw);
+    expect(raw).toHaveAttribute('aria-pressed', 'true');
+    expect(message.querySelector('pre')!.textContent).toBe(content);
+    expect(message.querySelector('strong, img')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy reply, turn 1' })).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 });

@@ -323,6 +323,51 @@ describe('Limits', () => {
       fetchMock.mock.calls.some(([u, i]) => u === '/admin/api/limits' && i?.method === 'POST'),
     ).toBe(false);
   });
+
+  it('gives every limit card the same header: switch and menu beside the title, never below', async () => {
+    const limit = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      name,
+      description: null,
+      scope_type: 'gateway',
+      scope_id: null,
+      metric: 'requests',
+      window_kind: 'day',
+      window_seconds: null,
+      timezone: 'America/Los_Angeles',
+      reset_offset_minutes: 0,
+      cap: 200,
+      reserve: 20,
+      enabled: true,
+      source: 'user',
+      created_at: '2026-11-27T00:00:00Z',
+      updated_at: '2026-11-27T00:00:00Z',
+      ...extra,
+    });
+    const items = [
+      limit('l1', 'groq-per-day'),
+      limit('l2', 'gemini-account-a-per-day-with-a-much-longer-name', {
+        window_kind: 'rolling',
+        window_seconds: 60,
+      }),
+    ];
+    const { container } = renderApp(
+      '/limits',
+      fakeGateway({ '/admin/api/limits': { items, total: 2, limit: 500, offset: 0 } }),
+    );
+    for (const x of items) {
+      const heading = await screen.findByRole('heading', { level: 2, name: x.name });
+      const header = heading.closest('header')!;
+      // Same structure on every card: the actions live in the header row, pinned beside the title.
+      expect(header.className).toMatch(/pinned/);
+      expect(within(header).getByRole('switch', { name: `${x.name} enabled` })).toBeInTheDocument();
+      expect(
+        within(header).getByRole('button', { name: `Actions for ${x.name}` }),
+      ).toBeInTheDocument();
+      expect(header.closest('section')!.className).toMatch(/card/);
+    }
+    await expectNoAxeViolations(container);
+  });
 });
 
 describe('Overview', () => {

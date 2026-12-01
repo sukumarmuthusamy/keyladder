@@ -21,6 +21,7 @@ import { Panel } from '@/components/ui/Panel';
 import { QuotaMeter } from '@/components/ui/QuotaMeter';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { credentialHealth, metricUnit } from '@/lib/domain';
+import { LatencyHeadline } from '@/pages/usage/LatencyPanels';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import styles from '../pages.module.css';
 import o from './overview.module.css';
@@ -283,6 +284,8 @@ export default function OverviewPage() {
             )}
           </Panel>
         </div>
+
+        <LatencyHeadline />
 
         <Panel
           title="Next resets"

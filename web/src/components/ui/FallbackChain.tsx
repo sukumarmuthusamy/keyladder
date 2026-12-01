@@ -55,7 +55,11 @@ export interface FallbackChainProps {
   className?: string;
 }
 
-/** Ordered candidate list with per-step outcome and rejection reasons. Order = try order. */
+/**
+ * Ordered candidate list with per-step outcome and rejection reasons. Order = try order.
+ * `horizontal` lays the cards out in rows that wrap onto further lines (never clipped, never a hidden
+ * horizontal scroll); `vertical` stacks them.
+ */
 export function FallbackChain({
   label,
   steps,
@@ -63,8 +67,8 @@ export function FallbackChain({
   className,
 }: FallbackChainProps) {
   const Connector = orientation === 'horizontal' ? ArrowRight : CornerDownRight;
-  const list = (
-    <ol className={cx(styles.chain, styles[orientation])} aria-label={label}>
+  return (
+    <ol className={cx(styles.chain, styles[orientation], className)} aria-label={label}>
       {steps.map((s, i) => {
         const meta = STATUS[s.status];
         return (
@@ -105,18 +109,4 @@ export function FallbackChain({
       })}
     </ol>
   );
-  if (orientation === 'horizontal') {
-    return (
-      <div
-        className={cx(styles.scroller, className)}
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- horizontally scrollable region must be keyboard-scrollable
-        tabIndex={0}
-        role="group"
-        aria-label={`${label} (scrollable)`}
-      >
-        {list}
-      </div>
-    );
-  }
-  return <div className={className}>{list}</div>;
 }

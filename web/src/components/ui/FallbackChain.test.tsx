@@ -35,7 +35,33 @@ describe('FallbackChain', () => {
     expect(steps[1]).toHaveTextContent('cooldown');
     expect(steps[2]).toHaveTextContent('Succeeded');
     expect(steps[3]).toHaveTextContent('Not reached');
-    expect(screen.getByRole('group', { name: /scrollable/ })).toHaveAttribute('tabindex', '0');
+    await expectNoAxeViolations(container);
+  });
+
+  it('wraps a long horizontal chain onto more rows instead of clipping or scrolling it', async () => {
+    const long = 'cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+    const { container } = render(
+      <FallbackChain
+        label="Candidates"
+        orientation="horizontal"
+        steps={Array.from({ length: 6 }, (_, i) => ({
+          id: String(i),
+          label: `account-${i}`,
+          sublabel: long,
+          status: 'skipped' as const,
+          reasons: [{ code: 'limit_exhausted', label: 'limit groq-per-minute: 2+1 > 2' }],
+        }))}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'Candidates' });
+    // Wrapping layout: the list itself is the chain (no fixed-width scroller around it) ...
+    expect(list.className).toMatch(/horizontal/);
+    expect(container.firstElementChild).toBe(list);
+    expect(screen.queryByRole('group', { name: /scrollable/ })).toBeNull();
+    expect(container.querySelector('[tabindex]')).toBeNull();
+    // ... and every card keeps its full text (wrapped inside the card, not cut off).
+    expect(screen.getAllByText(long)).toHaveLength(6);
+    expect(screen.getAllByText('limit groq-per-minute: 2+1 > 2')).toHaveLength(6);
     await expectNoAxeViolations(container);
   });
 });

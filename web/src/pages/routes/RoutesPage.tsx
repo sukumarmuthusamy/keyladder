@@ -55,7 +55,7 @@ export default function RoutesPage() {
     <>
       <PageHeader
         title="Routes"
-        description="Routing Studio: what clients name in model. Each save creates an immutable version you can roll back to."
+        description="Routing Studio: what clients name in model. Edits are drafts that never touch traffic; publishing (with a comment and passing checks) creates an immutable version you can roll back to."
         actions={
           <Button
             variant="primary"
@@ -120,6 +120,23 @@ export default function RoutesPage() {
                     : '—',
               },
               {
+                id: 'draft',
+                header: 'Draft',
+                hideWhenCollapsed: true,
+                cell: (r) =>
+                  r.draft ? (
+                    <Badge tone={r.draft.stale || !r.draft.validation.ok ? 'warning' : 'info'}>
+                      {!r.draft.validation.ok
+                        ? 'draft (invalid)'
+                        : r.draft.stale
+                          ? 'draft (stale)'
+                          : 'unpublished draft'}
+                    </Badge>
+                  ) : (
+                    '—'
+                  ),
+              },
+              {
                 id: 'enabled',
                 header: 'Enabled',
                 cell: (r) => (
@@ -140,7 +157,7 @@ export default function RoutesPage() {
                     label={`Actions for route ${r.name}`}
                     items={[
                       {
-                        label: 'Edit…',
+                        label: r.draft ? 'Edit draft…' : 'Edit (as a draft)…',
                         icon: <Pencil size={15} />,
                         onSelect: () => setEditor({ route: r }),
                       },
@@ -186,8 +203,12 @@ export default function RoutesPage() {
         onOpenChange={(o) => {
           if (!o) setEditor(null);
         }}
-        title={editor?.route ? `Edit route ${editor.route.name}` : 'New route'}
-        description="Validated by the gateway on save. Saving creates a new version."
+        title={editor?.route ? `Edit draft of ${editor.route.name}` : 'New route'}
+        description={
+          editor?.route
+            ? 'Save drafts freely; live traffic keeps the published version until you publish.'
+            : 'Validated by the gateway. Creating a route publishes it as version 1.'
+        }
         width="lg"
       >
         {editor ? <RouteEditor route={editor.route} onDone={() => setEditor(null)} /> : null}
@@ -206,7 +227,7 @@ function VersionsDrawer({ route, onClose }: { route: Route | null; onClose: () =
         if (!o) onClose();
       }}
       title={route ? `Versions of ${route.name}` : 'Versions'}
-      description="Rolling back creates a new version with the old configuration."
+      description="Rolling back points live traffic at an earlier version; history is kept."
       width="lg"
     >
       {route ? <Versions route={route} /> : null}

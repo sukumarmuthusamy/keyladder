@@ -1,8 +1,9 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { FileClock } from 'lucide-react';
 import { useState } from 'react';
-import { listAudit } from '@/api/endpoints';
+import { exportAudit, listAudit } from '@/api/endpoints';
 import type { AuditEvent } from '@/api/types';
+import { ExportButton } from '@/components/shell/ExportButton';
 import { PageHeader } from '@/components/shell/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
@@ -29,7 +30,7 @@ const RESOURCES = [
   'config',
   'ledger',
 ];
-const EMPTY = { action: '', resource_type: '', actor: '', since: '' };
+const EMPTY = { action: '', resource_type: '', actor: '', since: '', until: '' };
 
 function Details({ e }: { e: AuditEvent }) {
   const keys = Object.keys(e.details);
@@ -52,7 +53,12 @@ export default function AuditPage() {
     Object.entries({
       ...filters,
       since: filters.since ? new Date(filters.since).toISOString() : '',
+      until: filters.until ? new Date(filters.until).toISOString() : '',
     }).filter(([, v]) => v),
+  );
+  // The export supports the time range and the action filter.
+  const exportQuery = Object.fromEntries(
+    Object.entries(q).filter(([k]) => ['since', 'until', 'action'].includes(k)),
   );
   const audit = useInfiniteQuery({
     queryKey: ['audit', 'list', q],
@@ -65,7 +71,18 @@ export default function AuditPage() {
       <PageHeader
         title="Audit"
         description="Every change to the gateway: who, what, when, from which request. IP addresses are stored only as keyed hashes."
+        actions={
+          <ExportButton
+            label="Export JSONL"
+            fallbackName="keyladder-audit.jsonl"
+            run={() => exportAudit(exportQuery)}
+          />
+        }
       />
+      <p className={styles.small}>
+        Export: one event per line for the applied time range and action filter. Audit details never
+        contain secrets.
+      </p>
       <div className={styles.stack}>
         <Panel>
           <form
@@ -103,6 +120,13 @@ export default function AuditPage() {
                 type="datetime-local"
                 value={draft.since}
                 onChange={(e) => setDraft({ ...draft, since: e.target.value })}
+              />
+            </FormField>
+            <FormField label="Until">
+              <Input
+                type="datetime-local"
+                value={draft.until}
+                onChange={(e) => setDraft({ ...draft, until: e.target.value })}
               />
             </FormField>
             <div className={styles.toolbarEnd}>

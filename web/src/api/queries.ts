@@ -29,6 +29,7 @@ export const qk = {
   limitStatus: ['limit-status'] as const,
   usage: (q: Q) => ['usage', q] as const,
   usageAll: ['usage'] as const,
+  latency: (q: Q) => ['usage', 'latency', q] as const,
   uncertain: ['uncertain'] as const,
   traces: (q: Q) => ['traces', q] as const,
   tracesAll: ['traces'] as const,
@@ -89,6 +90,14 @@ export const useUsage = (q: Q) =>
   useQuery({
     queryKey: qk.usage(q),
     queryFn: ({ signal }) => api.getUsageSummary(q, signal),
+    placeholderData: (p) => p,
+  });
+/** Latency percentiles; refreshed every minute. Lives under the usage key (invalidated with it). */
+export const useLatency = (q: Q = {}) =>
+  useQuery({
+    queryKey: qk.latency(q),
+    queryFn: ({ signal }) => api.getLatency(q, signal),
+    refetchInterval: 60_000,
     placeholderData: (p) => p,
   });
 export const useUncertain = () =>

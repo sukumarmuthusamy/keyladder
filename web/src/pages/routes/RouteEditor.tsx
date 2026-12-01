@@ -1,12 +1,29 @@
-import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, FlaskConical, Plus, Send, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import type { SubmitEvent } from 'react';
 import { isApiError } from '@/api/client';
-import { createRoute, updateRoute } from '@/api/endpoints';
-import { qk, useApiMutation, useCredentials, useModels, useProviders } from '@/api/queries';
-import type { Route } from '@/api/types';
-import type { RouteConfig, RouteTarget } from '@/api/untyped';
+import {
+  createRoute,
+  discardRouteDraft,
+  publishRoute,
+  saveRouteDraft,
+  simulate,
+  updateRoute,
+} from '@/api/endpoints';
+import {
+  qk,
+  useApiMutation,
+  useCredentials,
+  useModels,
+  useProjects,
+  useProviders,
+} from '@/api/queries';
+import type { PublishCheck, Route } from '@/api/types';
+import type { RouteConfig, RouteTarget, SimulateResult } from '@/api/untyped';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { Dialog } from '@/components/ui/Dialog';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { FormField } from '@/components/ui/FormField';
 import { IconButton } from '@/components/ui/IconButton';
@@ -14,6 +31,8 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Tabs } from '@/components/ui/Tabs';
 import { Textarea } from '@/components/ui/Textarea';
+import { hasChanges, jsonDiff } from '@/lib/diff';
+import { planErrorText, reasonText } from '@/lib/domain';
 import styles from '../pages.module.css';
 import r from './routes.module.css';
 
@@ -41,43 +60,26 @@ const DEFAULT_CONFIG: RouteConfig = {
 };
 
 export function RouteEditor({ route, onDone }: { route: Route | null; onDone: () => void }) {
-  const [name, setName] = useState(route?.name ?? '');
-  const [description, setDescription] = useState(route?.description ?? '');
-  const [comment, setComment] = useState('');
-  const [config, setConfig] = useState<RouteConfig>(() => ({
-    ...DEFAULT_CONFIG,
-    ...(route?.current_version?.config ?? {}),
-  }));
-  const [mode, setMode] = useState('simple');
-  const [json, setJson] = useState(() => JSON.stringify(config, null, 2));
-  const [jsonError, setJsonError] = useState<string | null>(null);
+  return route ? <DraftEditor route={route} onDone={onDone} /> : <NewRoute onDone={onDone} />;
+}
 
-  const m = useApiMutation(
-    (cfg: RouteConfig) =>
-      route
-        ? updateRoute(route.id, {
-            config: cfg,
-            description,
-            comment: comment || 'edited in dashboard',
-          })
-        : createRoute({
-            name: name.trim(),
-            description,
-            config: cfg,
-            comment: comment || 'created in dashboard',
-            enabled: true,
-          }),
-    {
-      invalidate: [qk.routes],
-      success: route ? 'Route saved as a new version' : 'Route created',
-      errorToast: false,
-    },
+/** Config editor shared by both modes: the simple form and the raw JSON, kept in sync. */
+function useConfigEditor(initial: RouteConfig) {
+  const [config, setConfig] = useState<RouteConfig>(() => ({ ...DEFAULT_CONFIG, ...initial }));
+  const [mode, setMode] = useState('simple');
+  const [json, setJson] = useState(() =>
+    JSON.stringify({ ...DEFAULT_CONFIG, ...initial }, null, 2),
   );
+  const [jsonError, setJsonError] = useState<string | null>(null);
 
   function switchMode(next: string) {
     if (next === 'json') {
       setJson(JSON.stringify(config, null, 2));
       setJsonError(null);
+      setMode(next);
+      return;
+    }
+    if (mode !== 'json') {
       setMode(next);
       return;
     }
@@ -88,111 +90,447 @@ export function RouteEditor({ route, onDone }: { route: Route | null; onDone: ()
       setMode(next);
     } catch (e) {
       setJsonError(
-        `Fix the JSON before switching back: ${e instanceof Error ? e.message : 'invalid JSON'}`,
+        `Fix the JSON before switching tabs: ${e instanceof Error ? e.message : 'invalid JSON'}`,
       );
     }
   }
 
-  function save() {
-    let cfg = config;
-    if (mode === 'json') {
-      try {
-        cfg = JSON.parse(json) as RouteConfig;
-      } catch (e) {
-        setJsonError(e instanceof Error ? e.message : 'invalid JSON');
-        return;
-      }
+  /** The config as currently edited, or null (with an error shown) when the JSON does not parse. */
+  function current(): RouteConfig | null {
+    if (mode !== 'json') return config;
+    try {
+      return JSON.parse(json) as RouteConfig;
+    } catch (e) {
+      setJsonError(e instanceof Error ? e.message : 'invalid JSON');
+      return null;
     }
-    m.mutate(cfg, { onSuccess: onDone });
   }
 
-  const details =
-    isApiError(m.error) && Array.isArray(m.error.details)
-      ? (m.error.details as { loc?: unknown; msg?: string }[])
-      : [];
+  const tabs = [
+    {
+      value: 'simple',
+      label: 'Simple',
+      content: <SimpleEditor config={config} setConfig={setConfig} />,
+    },
+    {
+      value: 'json',
+      label: 'Advanced (JSON)',
+      content: (
+        <FormField
+          label="Route configuration (version 1)"
+          error={jsonError ?? undefined}
+          help="Validated by the gateway; see docs/routing.md."
+        >
+          <Textarea
+            rows={22}
+            mono
+            value={json}
+            onChange={(e) => {
+              setJson(e.target.value);
+              setJsonError(null);
+            }}
+            spellCheck={false}
+          />
+        </FormField>
+      ),
+    },
+  ];
+  return { config, mode, switchMode, current, tabs, jsonError };
+}
 
+function validationDetails(error: unknown) {
+  return isApiError(error) && Array.isArray(error.details)
+    ? (error.details as { loc?: unknown; msg?: string }[]).filter((d) => d.msg)
+    : [];
+}
+
+function RejectedConfig({ error }: { error: unknown }) {
+  const details = validationDetails(error);
+  return (
+    <ErrorState
+      error={error}
+      title="The gateway rejected this configuration"
+      remedy={
+        details.length ? (
+          <ul>
+            {details.map((d, i) => (
+              <li key={i}>
+                <code>{String(d.loc)}</code>: {d.msg}
+              </li>
+            ))}
+          </ul>
+        ) : undefined
+      }
+      compact
+    />
+  );
+}
+
+/** A new route is published as v1 on create (there is no traffic on it yet). */
+function NewRoute({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [comment, setComment] = useState('');
+  const ed = useConfigEditor({});
+  const m = useApiMutation(
+    (cfg: RouteConfig) =>
+      createRoute({
+        name: name.trim(),
+        description,
+        config: cfg,
+        comment: comment || 'created in dashboard',
+        enabled: true,
+      }),
+    { invalidate: [qk.routes], success: 'Route created', errorToast: false },
+  );
+  function save() {
+    const cfg = ed.current();
+    if (cfg) m.mutate(cfg, { onSuccess: onDone });
+  }
   return (
     <div className={styles.form}>
       <div className={styles.formRow}>
-        <FormField
-          label="Name"
-          required
-          help={route ? 'Names cannot change.' : 'What clients send as model, e.g. coder.'}
-        >
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            readOnly={Boolean(route)}
-            mono
-          />
+        <FormField label="Name" required help="What clients send as model, e.g. coder.">
+          <Input value={name} onChange={(e) => setName(e.target.value)} mono />
         </FormField>
         <FormField label="Description">
           <Input value={description} onChange={(e) => setDescription(e.target.value)} />
         </FormField>
       </div>
-      <Tabs
-        label="Editor mode"
-        value={mode}
-        onValueChange={switchMode}
-        items={[
-          {
-            value: 'simple',
-            label: 'Simple',
-            content: <SimpleEditor config={config} setConfig={setConfig} />,
-          },
-          {
-            value: 'json',
-            label: 'Advanced (JSON)',
-            content: (
-              <FormField
-                label="Route configuration (version 1)"
-                error={jsonError ?? undefined}
-                help="Validated by the gateway when you save; see docs/routing.md."
-              >
-                <Textarea
-                  rows={22}
-                  mono
-                  value={json}
-                  onChange={(e) => {
-                    setJson(e.target.value);
-                    setJsonError(null);
-                  }}
-                  spellCheck={false}
-                />
-              </FormField>
-            ),
-          },
-        ]}
-      />
-      {jsonError && mode !== 'json' ? <p className={styles.small}>{jsonError}</p> : null}
-      {m.error ? (
-        <ErrorState
-          error={m.error}
-          title="The gateway rejected this configuration"
-          remedy={
-            details.length ? (
-              <ul>
-                {details.map((d, i) => (
-                  <li key={i}>
-                    <code>{String(d.loc)}</code>: {d.msg}
-                  </li>
-                ))}
-              </ul>
-            ) : undefined
-          }
-          compact
-        />
-      ) : null}
-      <FormField label="Change note" help="Stored with the version.">
+      <Tabs label="Editor mode" value={ed.mode} onValueChange={ed.switchMode} items={ed.tabs} />
+      {ed.jsonError && ed.mode !== 'json' ? <p className={styles.small}>{ed.jsonError}</p> : null}
+      {m.error ? <RejectedConfig error={m.error} /> : null}
+      <FormField label="Change note" help="Stored with version 1.">
         <Input value={comment} onChange={(e) => setComment(e.target.value)} />
       </FormField>
       <div className={styles.formActions}>
         <Button onClick={onDone}>Cancel</Button>
         <Button variant="primary" pending={m.isPending} disabled={!name.trim()} onClick={save}>
-          {route ? 'Save new version' : 'Create route'}
+          Create route
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * An existing route is edited as a draft (ADR 0010): saving never affects traffic; publishing runs the
+ * gateway's validation and synthetic checks and needs a comment. The published config stays visible
+ * next to the draft, with a diff.
+ */
+function DraftEditor({ route, onDone }: { route: Route; onDone: () => void }) {
+  // Defaults filled in the same way as the editor's, so the diff shows real changes only (the gateway
+  // stores normalised configs, which already carry every field).
+  const published: RouteConfig | undefined = route.current_version
+    ? { ...DEFAULT_CONFIG, ...route.current_version.config }
+    : undefined;
+  const [description, setDescription] = useState(route.description);
+  const [note, setNote] = useState(route.draft?.comment ?? '');
+  const ed = useConfigEditor(route.draft?.config ?? published ?? {});
+  const [publishing, setPublishing] = useState(false);
+  const projects = useProjects();
+  const [projectId, setProjectId] = useState('');
+  const simProject = projectId || projects.data?.items[0]?.id || '';
+  const invalidate = [qk.routes, qk.routeVersions(route.id)];
+
+  const persist = async (cfg: RouteConfig) => {
+    if (description !== route.description) await updateRoute(route.id, { description });
+    return saveRouteDraft(route.id, { config: cfg, comment: note });
+  };
+  const save = useApiMutation(persist, {
+    invalidate,
+    success: 'Draft saved. Live traffic still uses the published version.',
+    errorToast: false,
+  });
+  const discard = useApiMutation(() => discardRouteDraft(route.id), {
+    invalidate,
+    success: 'Draft discarded',
+  });
+  const sim = useApiMutation(
+    (cfg: RouteConfig) =>
+      simulate({ project_id: simProject, model: route.name, route_config: cfg }),
+    { errorToast: false },
+  );
+
+  const draftNow = ed.mode === 'json' ? undefined : ed.config;
+  const diff = jsonDiff(published, draftNow ?? published);
+
+  const tabs = [
+    ...ed.tabs,
+    {
+      value: 'compare',
+      label: hasChanges(diff) ? 'Published vs draft •' : 'Published vs draft',
+      content: (
+        <Compare
+          published={published}
+          draft={
+            draftNow ?? (route.draft ? { ...DEFAULT_CONFIG, ...route.draft.config } : undefined)
+          }
+        />
+      ),
+    },
+  ];
+
+  return (
+    <div className={styles.form}>
+      <div className={styles.formRow}>
+        <FormField label="Name" help="Names cannot change.">
+          <Input value={route.name} readOnly mono />
+        </FormField>
+        <FormField label="Description">
+          <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+        </FormField>
+      </div>
+      <div className={styles.row}>
+        <Badge tone="success">published v{route.current_version?.version ?? '—'}</Badge>
+        {route.draft ? (
+          <Badge tone={route.draft.stale ? 'warning' : 'info'}>
+            {route.draft.stale
+              ? `draft based on v${route.draft.base_version ?? '—'} (published version changed since)`
+              : 'unpublished draft saved'}
+          </Badge>
+        ) : (
+          <Badge>no saved draft</Badge>
+        )}
+        {route.draft && !route.draft.validation.ok ? (
+          <Badge tone="danger">draft does not validate</Badge>
+        ) : null}
+      </div>
+      <Tabs label="Editor mode" value={ed.mode} onValueChange={ed.switchMode} items={tabs} />
+      {ed.jsonError && ed.mode !== 'json' ? <p className={styles.small}>{ed.jsonError}</p> : null}
+      {save.error ? <RejectedConfig error={save.error} /> : null}
+      <FormField label="Draft note" help="A working note kept with the draft.">
+        <Input value={note} onChange={(e) => setNote(e.target.value)} />
+      </FormField>
+
+      <fieldset className={styles.fieldset}>
+        <legend>Simulate the draft</legend>
+        <p className={styles.small}>
+          Dry-runs the configuration in the editor (saved or not) with the gateway’s own router and
+          read-only admission. Nothing is stored and no provider is called.
+        </p>
+        <div className={styles.toolbar}>
+          <FormField label="As project">
+            <Select
+              value={simProject}
+              onChange={(e) => setProjectId(e.target.value)}
+              options={(projects.data?.items ?? []).map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </FormField>
+          <div>
+            <Button
+              iconStart={<FlaskConical size={15} />}
+              pending={sim.isPending}
+              disabled={!simProject}
+              onClick={() => {
+                const cfg = ed.current();
+                if (cfg) sim.mutate(cfg);
+              }}
+            >
+              Simulate draft
+            </Button>
+          </div>
+        </div>
+        {sim.error ? <ErrorState error={sim.error} title="Simulation failed" compact /> : null}
+        {sim.data ? <SimulationSummary result={sim.data} /> : null}
+      </fieldset>
+
+      <div className={styles.formActions}>
+        <Button onClick={onDone}>Close</Button>
+        {route.draft ? (
+          <Button
+            variant="ghost"
+            iconStart={<Trash2 size={15} />}
+            pending={discard.isPending}
+            onClick={() => discard.mutate(undefined, { onSuccess: onDone })}
+          >
+            Discard draft
+          </Button>
+        ) : null}
+        <Button
+          pending={save.isPending}
+          onClick={() => {
+            const cfg = ed.current();
+            if (cfg) save.mutate(cfg);
+          }}
+        >
+          Save draft
+        </Button>
+        <Button
+          variant="primary"
+          iconStart={<Send size={15} />}
+          onClick={() => {
+            if (ed.current()) setPublishing(true);
+          }}
+        >
+          Publish…
+        </Button>
+      </div>
+      <PublishDialog
+        open={publishing}
+        onOpenChange={setPublishing}
+        route={route}
+        prepare={async () => {
+          const cfg = ed.current();
+          if (!cfg) throw new Error('Fix the JSON first');
+          await persist(cfg);
+        }}
+        onPublished={onDone}
+      />
+    </div>
+  );
+}
+
+function Compare({ published, draft }: { published: unknown; draft: unknown }) {
+  const lines = jsonDiff(published, draft ?? published);
+  return (
+    <div className={styles.stack}>
+      <div className={styles.grid2}>
+        <div>
+          <h4 className={styles.small}>Published (live)</h4>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region */}
+          <pre className={styles.pre} tabIndex={0} aria-label="Published configuration">
+            {JSON.stringify(published ?? null, null, 2)}
+          </pre>
+        </div>
+        <div>
+          <h4 className={styles.small}>Draft</h4>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region */}
+          <pre className={styles.pre} tabIndex={0} aria-label="Draft configuration">
+            {JSON.stringify(draft ?? published ?? null, null, 2)}
+          </pre>
+        </div>
+      </div>
+      <div>
+        <h4 className={styles.small}>
+          {hasChanges(lines) ? 'Changes (keys sorted)' : 'No changes from the published version'}
+        </h4>
+        {hasChanges(lines) ? (
+          <pre className={r.diff} aria-label="Differences between published and draft">
+            {lines.map((l, i) => (
+              <span key={i} className={r[l.kind]} data-kind={l.kind}>
+                {l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}
+                {l.text}
+                {'\n'}
+              </span>
+            ))}
+          </pre>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function SimulationSummary({ result }: { result: SimulateResult }) {
+  const err = result.error;
+  const rejected = result.plan?.rejected ?? [];
+  return (
+    <div className={styles.stackSm} aria-live="polite">
+      {err ? (
+        <p>
+          <Badge tone="danger">{err.code}</Badge> {planErrorText(err.code)} {err.message}
+        </p>
+      ) : (
+        <p>
+          <Badge tone="success">would try</Badge>{' '}
+          {(result.would_try ?? []).join(' → ') || 'nothing'}
+        </p>
+      )}
+      {rejected.length ? (
+        <ul className={styles.list}>
+          {rejected.slice(0, 12).map((x) => (
+            <li key={x.deployment_id} className={styles.listItem}>
+              <code>{x.label}</code>
+              <span className={styles.grow}>{x.reasons.map(reasonText).join('; ')}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function checksFrom(error: unknown): PublishCheck[] {
+  if (!isApiError(error) || error.code !== 'publish_checks_failed' || !Array.isArray(error.details))
+    return [];
+  return error.details as PublishCheck[];
+}
+
+function PublishDialog({
+  open,
+  onOpenChange,
+  route,
+  prepare,
+  onPublished,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  route: Route;
+  prepare: () => Promise<void>;
+  onPublished: () => void;
+}) {
+  const [comment, setComment] = useState('');
+  const m = useApiMutation(
+    async (c: string) => {
+      await prepare();
+      return publishRoute(route.id, { comment: c });
+    },
+    {
+      invalidate: [qk.routes, qk.routeVersions(route.id)],
+      success: (rt) => `Published ${rt.name} v${rt.current_version?.version ?? ''}`,
+      errorToast: false,
+    },
+  );
+  const checks = checksFrom(m.error);
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!comment.trim()) return;
+    m.mutate(comment.trim(), {
+      onSuccess: () => {
+        onOpenChange(false);
+        onPublished();
+      },
+    });
+  }
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Publish ${route.name}?`}
+      description="Saves the draft, then the gateway validates it and runs synthetic checks (plain chat, tools, strict JSON, stream). If at least one finds an eligible candidate, the draft becomes the live version immediately. Rollback stays available."
+      size="md"
+    >
+      <form onSubmit={submit} className={styles.form} noValidate>
+        <FormField label="Comment" required help="Why this version exists; stored with it.">
+          <Input value={comment} onChange={(e) => setComment(e.target.value)} />
+        </FormField>
+        {checks.length ? (
+          <div className={styles.stackSm}>
+            <p>
+              <strong>Publish refused: no check found an eligible candidate.</strong>
+            </p>
+            <ul className={styles.list}>
+              {checks.map((c) => (
+                <li key={c.name} className={styles.listItem}>
+                  <Badge tone={c.ok ? 'success' : 'danger'}>{c.description}</Badge>
+                  <span className={styles.grow}>{c.message}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : m.error ? (
+          <RejectedConfig error={m.error} />
+        ) : null}
+        <div className={styles.formActions}>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={!comment.trim()} pending={m.isPending}>
+            Publish
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -443,6 +781,19 @@ function SimpleEditor({
                 })
               }
               mono
+            />
+          </FormField>
+          <FormField
+            label="Max cost per request (micro-USD)"
+            help="Paid candidates whose estimated maximum cost is higher are skipped. Empty = no ceiling."
+          >
+            <Input
+              type="number"
+              min={0}
+              value={config.max_cost_micro_usd ?? ''}
+              onChange={(e) =>
+                set({ max_cost_micro_usd: e.target.value ? Number(e.target.value) : null })
+              }
             />
           </FormField>
           <FormField label="First-byte timeout (ms)" help="Streams only.">

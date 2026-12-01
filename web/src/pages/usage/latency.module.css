@@ -1,0 +1,7 @@
+/* "n/a" for a percentile that was not recorded: muted, dotted underline, explanation in a tooltip. */
+.na {
+  color: var(--text-3);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}

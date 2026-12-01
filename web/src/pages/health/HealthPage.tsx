@@ -18,6 +18,7 @@ import type { HealthStatus } from '@/components/ui/StatusPill';
 import { credentialHealth } from '@/lib/domain';
 import { formatDuration, formatShort, formatWhen } from '@/lib/format';
 import styles from '../pages.module.css';
+import { DeploymentLatencyTable } from '../usage/LatencyPanels';
 
 const STATE: Record<DeploymentHealth['state'], { status: HealthStatus; label: string }> = {
   healthy: { status: 'healthy', label: 'Healthy' },
@@ -278,6 +279,8 @@ export default function HealthPage() {
             ]}
           />
         </Panel>
+
+        <DeploymentLatencyTable />
 
         <CredentialHealth credentials={credentials.data?.items} />
 

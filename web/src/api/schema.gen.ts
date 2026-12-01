@@ -21,6 +21,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Audit
+         * @description Audit events in ``[since, until)`` (newest first) as JSON Lines. Audit details are metadata by
+         *     construction (``services/audit.py`` refuses secret-looking values).
+         */
+        get: operations["export_audit_admin_api_audit_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/backup": {
         parameters: {
             query?: never;
@@ -76,6 +97,26 @@ export interface paths {
          *     credentials with secrets must be applied with ``keyladder apply`` on the server host.
          */
         post: operations["import_config_admin_api_config_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/content/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purge Content
+         * @description Delete every captured-content row now (traces keep their metadata). Audited as ``content.purge``.
+         */
+        post: operations["purge_content_admin_api_content_purge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -742,6 +783,28 @@ export interface paths {
         patch: operations["patch_model_admin_api_models__model_id__patch"];
         trace?: never;
     };
+    "/admin/api/models/{model_id}/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe Model
+         * @description Check this model's capabilities with tiny live requests (chat, streaming, tools, JSON object, JSON
+         *     schema; vision on request), exactly like ``keyladder live-check --probe``. Call with ``dry_run: true``
+         *     first to get the plan; run it with ``consent: true``. Paid targets are refused as in the CLI.
+         */
+        post: operations["probe_model_admin_api_models__model_id__probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/playground": {
         parameters: {
             query?: never;
@@ -977,6 +1040,72 @@ export interface paths {
         patch: operations["update_route_admin_api_routes__route_id__patch"];
         trace?: never;
     };
+    "/admin/api/routes/{route_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Draft
+         * @description Save (replace) the route's draft. Traffic keeps using the published version; the config version is
+         *     not bumped. Only structural checks apply here; the response says whether the draft validates.
+         */
+        put: operations["save_draft_admin_api_routes__route_id__draft_put"];
+        post?: never;
+        /** Discard Draft */
+        delete: operations["discard_draft_admin_api_routes__route_id__draft_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/routes/{route_id}/draft/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Draft
+         * @description Run the publish validation and synthetic check set on the draft without publishing.
+         */
+        post: operations["check_draft_admin_api_routes__route_id__draft_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/routes/{route_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Draft
+         * @description Publish the draft as a new version (it becomes current; the config version is bumped).
+         *
+         *     Refused with ``409`` when there is no draft or it equals the published config, ``400`` when it does not
+         *     validate, and ``422 publish_checks_failed`` (``error.details`` = every check) when no synthetic check
+         *     finds an eligible candidate.
+         */
+        post: operations["publish_draft_admin_api_routes__route_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/routes/{route_id}/rollback": {
         parameters: {
             query?: never;
@@ -1162,6 +1291,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/traces/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Traces
+         * @description Traces in ``[since, until)`` (newest first) as JSON Lines: the metadata of each trace (routing
+         *     decision, attempts, usage, timings). Never prompts, responses, captured content or secrets.
+         */
+        get: operations["export_traces_admin_api_traces_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/api/traces/{request_id}": {
         parameters: {
             query?: never;
@@ -1171,6 +1321,29 @@ export interface paths {
         };
         /** Get Trace */
         get: operations["get_trace_admin_api_traces__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/usage/latency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage Latency
+         * @description Latency percentiles (nearest rank) from the request traces in the window: total latency of successful
+         *     requests, time spent upstream and the gateway's own overhead, overall and per provider, model and
+         *     deployment (credential x model, from the individual attempts). Rejected requests count in ``requests``
+         *     and ``errors`` only.
+         */
+        get: operations["usage_latency_admin_api_usage_latency_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1465,7 +1638,10 @@ export interface components {
             id: string;
             /** Input Tokens */
             input_tokens: number | null;
-            /** Latency Ms */
+            /**
+             * Latency Ms
+             * @description upstream time of this attempt
+             */
             latency_ms: number | null;
             /** Model Id */
             model_id: string | null;
@@ -1475,6 +1651,11 @@ export interface components {
             outcome: string;
             /** Output Tokens */
             output_tokens: number | null;
+            /**
+             * Overhead Ms
+             * @description gateway time before dispatch
+             */
+            overhead_ms?: number | null;
             /** Provider Slug */
             provider_slug: string | null;
             /** Retry After S */
@@ -1582,6 +1763,28 @@ export interface components {
              */
             state: "verified" | "documented" | "inferred" | "unknown" | "unsupported";
         };
+        /**
+         * CapturedContentOut
+         * @description Opt-in captured content (``content_capture``), scrubbed of known secrets; present only while kept.
+         */
+        CapturedContentOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Request Messages */
+            request_messages: unknown[] | null;
+            /** Response Text */
+            response_text: string | null;
+            /** Truncated */
+            truncated: boolean;
+        };
         /** ChangeOut */
         ChangeOut: {
             /** Action */
@@ -1597,6 +1800,11 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+        };
+        /** CheckIn */
+        CheckIn: {
+            /** Project Id */
+            project_id?: string | null;
         };
         /** CredentialCreate */
         CredentialCreate: {
@@ -1973,6 +2181,34 @@ export interface components {
             /** Trip Count */
             trip_count: number;
         };
+        /** DeploymentLatency */
+        DeploymentLatency: {
+            /** Attempts */
+            attempts: number;
+            /** Credential Id */
+            credential_id: string | null;
+            /** Credential Name */
+            credential_name: string | null;
+            /** Model */
+            model: string | null;
+            /** Model Id */
+            model_id: string | null;
+            /**
+             * Overhead P50 Ms
+             * @description gateway time before dispatch (admission, decrypt, ...)
+             */
+            overhead_p50_ms: number | null;
+            /** Overhead P95 Ms */
+            overhead_p95_ms: number | null;
+            /** Provider Slug */
+            provider_slug: string | null;
+            /** Successes */
+            successes: number;
+            /** Upstream P50 Ms */
+            upstream_p50_ms: number | null;
+            /** Upstream P95 Ms */
+            upstream_p95_ms: number | null;
+        };
         /** DiscoverOut */
         DiscoverOut: {
             /** Added */
@@ -1997,6 +2233,58 @@ export interface components {
              * @description a per-call or per-provider cap stopped the insert
              */
             truncated: boolean;
+        };
+        /** DraftIn */
+        DraftIn: {
+            /**
+             * Comment
+             * @description a working note kept with the draft
+             * @default
+             */
+            comment?: string;
+            /**
+             * Config
+             * @description saved after structural checks only; publish validates fully
+             */
+            config: {
+                [key: string]: unknown;
+            };
+        };
+        /** DraftOut */
+        DraftOut: {
+            /**
+             * Base Version
+             * @description the published version the draft was started from
+             */
+            base_version: number | null;
+            /** Comment */
+            comment: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /**
+             * Stale
+             * @description the published version changed since the draft was started
+             */
+            stale: boolean;
+            /** Updated At */
+            updated_at: string | null;
+            validation: components["schemas"]["DraftValidation"];
+        };
+        /** DraftValidation */
+        DraftValidation: {
+            /** Error */
+            error?: string | null;
+            /** Ok */
+            ok: boolean;
+        };
+        /** EstimatedTokensOut */
+        EstimatedTokensOut: {
+            /** Input */
+            input: number;
+            /** Max Output */
+            max_output: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2055,6 +2343,11 @@ export interface components {
         /** KeyCreate */
         KeyCreate: {
             /**
+             * Allowed Endpoints
+             * @description null = all; e.g. ["embeddings"] for an embeddings-only key
+             */
+            allowed_endpoints?: ("chat" | "messages" | "embeddings" | "models")[] | null;
+            /**
              * Allowed Models
              * @description null = no extra restriction
              */
@@ -2067,6 +2360,11 @@ export interface components {
             /** Expires At */
             expires_at?: string | null;
             /**
+             * Max Cost Micro Usd
+             * @description per-request cost ceiling in micro-USD (estimated maximum cost); null = none
+             */
+            max_cost_micro_usd?: number | null;
+            /**
              * May Use Reserve
              * @default false
              */
@@ -2078,6 +2376,8 @@ export interface components {
         };
         /** KeyOut */
         KeyOut: {
+            /** Allowed Endpoints */
+            allowed_endpoints?: string[] | null;
             /** Allowed Models */
             allowed_models: string[] | null;
             /** Allowed Routes */
@@ -2095,6 +2395,8 @@ export interface components {
             last_used_at: string | null;
             /** Masked Token */
             readonly masked_token: string;
+            /** Max Cost Micro Usd */
+            max_cost_micro_usd?: number | null;
             /** May Use Reserve */
             may_use_reserve: boolean;
             /** Name */
@@ -2126,12 +2428,22 @@ export interface components {
         };
         /** KeyUpdate */
         KeyUpdate: {
+            /**
+             * Allowed Endpoints
+             * @description null = all; e.g. ["embeddings"] for an embeddings-only key
+             */
+            allowed_endpoints?: ("chat" | "messages" | "embeddings" | "models")[] | null;
             /** Allowed Models */
             allowed_models?: string[] | null;
             /** Allowed Routes */
             allowed_routes?: string[] | null;
             /** Expires At */
             expires_at?: string | null;
+            /**
+             * Max Cost Micro Usd
+             * @description per-request cost ceiling in micro-USD (estimated maximum cost); null = none
+             */
+            max_cost_micro_usd?: number | null;
             /** May Use Reserve */
             may_use_reserve?: boolean | null;
             /** Name */
@@ -2145,6 +2457,70 @@ export interface components {
              * @description shown once; store it now
              */
             token: string;
+        };
+        /** LatencyReport */
+        LatencyReport: {
+            /** Deployments */
+            deployments: components["schemas"]["DeploymentLatency"][];
+            /** Models */
+            models: components["schemas"]["ModelLatency"][];
+            overall: components["schemas"]["LatencyStats"];
+            /**
+             * Providers
+             * @description sorted by request count, busiest first
+             */
+            providers: components["schemas"]["ProviderLatency"][];
+            /** Sample Size */
+            sample_size: number;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Truncated
+             * @description true when more than 50000 requests were in range
+             */
+            truncated: boolean;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
+        /** LatencyStats */
+        LatencyStats: {
+            /**
+             * Errors
+             * @description requests that did not succeed
+             */
+            errors: number;
+            /**
+             * Overhead P50 Ms
+             * @description gateway overhead: total minus upstream time
+             */
+            overhead_p50_ms: number | null;
+            /** Overhead P95 Ms */
+            overhead_p95_ms: number | null;
+            /**
+             * P50 Ms
+             * @description total latency of successful requests, median
+             */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /**
+             * Requests
+             * @description requests in the window (all outcomes)
+             */
+            requests: number;
+            /**
+             * Upstream P50 Ms
+             * @description time in upstream calls (requests that reached one)
+             */
+            upstream_p50_ms: number | null;
+            /** Upstream P95 Ms */
+            upstream_p95_ms: number | null;
         };
         /** LedgerEntryOut */
         LedgerEntryOut: {
@@ -2417,6 +2793,52 @@ export interface components {
             provider_slug: string;
             /** Quality Tier */
             quality_tier?: number | null;
+        };
+        /** ModelLatency */
+        ModelLatency: {
+            /**
+             * Errors
+             * @description requests that did not succeed
+             */
+            errors: number;
+            /**
+             * Model
+             * @description the provider's model identifier
+             */
+            model: string | null;
+            /**
+             * Model Id
+             * @description registry id (models.id)
+             */
+            model_id: string;
+            /**
+             * Overhead P50 Ms
+             * @description gateway overhead: total minus upstream time
+             */
+            overhead_p50_ms: number | null;
+            /** Overhead P95 Ms */
+            overhead_p95_ms: number | null;
+            /**
+             * P50 Ms
+             * @description total latency of successful requests, median
+             */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** Provider Slug */
+            provider_slug: string;
+            /**
+             * Requests
+             * @description requests in the window (all outcomes)
+             */
+            requests: number;
+            /**
+             * Upstream P50 Ms
+             * @description time in upstream calls (requests that reached one)
+             */
+            upstream_p50_ms: number | null;
+            /** Upstream P95 Ms */
+            upstream_p95_ms: number | null;
         };
         /** ModelOut */
         ModelOut: {
@@ -2692,6 +3114,23 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** PlannedProbeOut */
+        PlannedProbeOut: {
+            /** Credential */
+            credential: string;
+            /** Est Input Tokens */
+            est_input_tokens: number;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Model */
+            model: string;
+            /** Paid */
+            paid: boolean;
+            /** Probe */
+            probe: string;
+            /** Provider */
+            provider: string;
+        };
         /** PlaygroundIn */
         PlaygroundIn: {
             /** Max Tokens */
@@ -2857,6 +3296,129 @@ export interface components {
              */
             source: string;
         };
+        /** ProbeCredentialOut */
+        ProbeCredentialOut: {
+            /** Credential */
+            credential: string;
+            /** Detail */
+            detail: string;
+            /** Error Class */
+            error_class?: string | null;
+            /** Models Listed */
+            models_listed?: number | null;
+            /** Provider */
+            provider: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed" | "skipped";
+        };
+        /** ProbeIn */
+        ProbeIn: {
+            /**
+             * Allow Paid
+             * @description permit a paid target; it is still refused unless paid_usage_enabled and the credential's paid_allowed are on (same rule as the CLI's --allow-paid)
+             * @default false
+             */
+            allow_paid?: boolean;
+            /**
+             * Consent
+             * @description must be true to run the probes: they are real (tiny) requests to the provider and count against its quota
+             * @default false
+             */
+            consent?: boolean;
+            /**
+             * Credential Id
+             * @description probe through this credential (default: the first enabled credential of the model's provider that serves it, by priority)
+             */
+            credential_id?: string | null;
+            /**
+             * Dry Run
+             * @description return the plan only; no probe is sent
+             * @default false
+             */
+            dry_run?: boolean;
+            /**
+             * Include Vision
+             * @default false
+             */
+            include_vision?: boolean;
+            /**
+             * Reprobe
+             * @description re-test verified and probe-recorded unsupported states
+             * @default false
+             */
+            reprobe?: boolean;
+        };
+        /** ProbeOut */
+        ProbeOut: {
+            /** Calls Made */
+            calls_made: number;
+            /**
+             * Confirmed
+             * @description probes were executed (consent given and a plan to run)
+             */
+            confirmed: boolean;
+            /** Credential */
+            credential: string;
+            /** Credentials */
+            credentials: components["schemas"]["ProbeCredentialOut"][];
+            /** Dry Run */
+            dry_run: boolean;
+            estimated_tokens: components["schemas"]["EstimatedTokensOut"];
+            /** Model */
+            model: string;
+            /** Model Id */
+            model_id: string;
+            /** Outcomes */
+            outcomes: components["schemas"]["ProbeOutcomeOut"][];
+            /** Plan */
+            plan: components["schemas"]["PlannedProbeOut"][];
+            /** Planned Calls */
+            planned_calls: number;
+            /** Provider Slug */
+            provider_slug: string;
+            /** Skipped */
+            skipped: components["schemas"]["SkippedProbeOut"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** ProbeOutcomeOut */
+        ProbeOutcomeOut: {
+            /** Credential */
+            credential: string;
+            /** Detail */
+            detail: string;
+            /** Error Class */
+            error_class?: string | null;
+            /** Finish Reason */
+            finish_reason?: string | null;
+            /** Http Status */
+            http_status?: number | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Model */
+            model: string;
+            /** Probe */
+            probe: string;
+            /** Provider */
+            provider: string;
+            /** Response Chars */
+            response_chars?: number | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "verified" | "unsupported" | "inconclusive" | "error" | "not_run";
+            /** Retry After S */
+            retry_after_s?: number | null;
+            /**
+             * Written
+             * @description the result was recorded on the model
+             */
+            written: boolean;
+        };
         /** ProjectCreate */
         ProjectCreate: {
             /**
@@ -2946,6 +3508,42 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /** ProviderLatency */
+        ProviderLatency: {
+            /**
+             * Errors
+             * @description requests that did not succeed
+             */
+            errors: number;
+            /**
+             * Overhead P50 Ms
+             * @description gateway overhead: total minus upstream time
+             */
+            overhead_p50_ms: number | null;
+            /** Overhead P95 Ms */
+            overhead_p95_ms: number | null;
+            /**
+             * P50 Ms
+             * @description total latency of successful requests, median
+             */
+            p50_ms: number | null;
+            /** P95 Ms */
+            p95_ms: number | null;
+            /** Provider Slug */
+            provider_slug: string;
+            /**
+             * Requests
+             * @description requests in the window (all outcomes)
+             */
+            requests: number;
+            /**
+             * Upstream P50 Ms
+             * @description time in upstream calls (requests that reached one)
+             */
+            upstream_p50_ms: number | null;
+            /** Upstream P95 Ms */
+            upstream_p95_ms: number | null;
+        };
         /** ProviderList */
         ProviderList: {
             /** Catalog Available */
@@ -3030,6 +3628,64 @@ export interface components {
             settings?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** PublishCheck */
+        PublishCheck: {
+            /**
+             * Deferred
+             * @description eligible by configuration, unavailable right now (transient)
+             */
+            deferred: string[];
+            /** Description */
+            description: string;
+            /** Eligible */
+            eligible: string[];
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string[];
+            /** Ok */
+            ok: boolean;
+            /**
+             * Reasons
+             * @description rejection reason codes and how many candidates had each
+             */
+            reasons: {
+                [key: string]: number;
+            };
+        };
+        /** PublishCheckResult */
+        PublishCheckResult: {
+            /** Checks */
+            checks: components["schemas"]["PublishCheck"][];
+            /** Error */
+            error?: string | null;
+            /** Message */
+            message: string;
+            /** Ok */
+            ok: boolean;
+            /** Valid */
+            valid: boolean;
+        };
+        /** PublishIn */
+        PublishIn: {
+            /**
+             * Comment
+             * @description required: why this version exists
+             */
+            comment: string;
+            /**
+             * Project Id
+             * @description run the synthetic checks as this project (its credential restrictions)
+             */
+            project_id?: string | null;
+        };
+        /** PurgeOut */
+        PurgeOut: {
+            /** Purged */
+            purged: number;
         };
         /** Reorder */
         Reorder: {
@@ -3222,9 +3878,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            current_version: components["schemas"]["VersionOut"] | null;
+            current_version: components["schemas"]["RouteVersionOut"] | null;
             /** Description */
             description: string;
+            draft?: components["schemas"]["DraftOut"] | null;
             /** Enabled */
             enabled: boolean;
             /** Id */
@@ -3255,6 +3912,24 @@ export interface components {
             description?: string | null;
             /** Enabled */
             enabled?: boolean | null;
+        };
+        /** RouteVersionOut */
+        RouteVersionOut: {
+            /** Comment */
+            comment: string;
+            /** Config */
+            config: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Version */
+            version: number;
         };
         /** RunCreate */
         RunCreate: {
@@ -3566,6 +4241,13 @@ export interface components {
              */
             project_id?: string | null;
             requirements?: components["schemas"]["RequirementFlags"] | null;
+            /**
+             * Route Config
+             * @description dry-run this unpublished route configuration (e.g. a draft) as the route named by `model`; validated like a publish, never stored
+             */
+            route_config?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** SimulatePrincipal */
         SimulatePrincipal: {
@@ -3601,12 +4283,25 @@ export interface components {
             plan?: components["schemas"]["Plan"] | null;
             principal?: components["schemas"]["SimulatePrincipal"] | null;
             requirements?: components["schemas"]["Requirements"] | null;
+            /** Route Config Override */
+            route_config_override?: boolean | null;
             /** Snapshot Notes */
             snapshot_notes?: string[] | null;
             /** Would Try */
             would_try?: string[] | null;
         } & {
             [key: string]: unknown;
+        };
+        /** SkippedProbeOut */
+        SkippedProbeOut: {
+            /** Credential */
+            credential: string;
+            /** Model */
+            model: string;
+            /** Probe */
+            probe: string;
+            /** Reason */
+            reason: string;
         };
         /** TestOut */
         TestOut: {
@@ -3637,6 +4332,8 @@ export interface components {
             attempts?: components["schemas"]["AttemptOut"][];
             /** Attempts Count */
             attempts_count: number;
+            /** @description only present when content capture stored content for this trace */
+            captured_content?: components["schemas"]["CapturedContentOut"] | null;
             /** Client Request Id */
             client_request_id: string | null;
             /** Cost Confidence */
@@ -3671,6 +4368,11 @@ export interface components {
             model_id: string | null;
             /** Output Tokens */
             output_tokens: number | null;
+            /**
+             * Overhead Ms
+             * @description gateway overhead (total minus upstream)
+             */
+            overhead_ms?: number | null;
             /** Project Id */
             project_id: string | null;
             /** Provider Slug */
@@ -3692,6 +4394,11 @@ export interface components {
             stream: boolean;
             /** Total Ms */
             total_ms: number | null;
+            /**
+             * Upstream Ms
+             * @description time spent in upstream calls
+             */
+            upstream_ms?: number | null;
         };
         /** TraceSummary */
         TraceSummary: {
@@ -3730,6 +4437,11 @@ export interface components {
             model_id: string | null;
             /** Output Tokens */
             output_tokens: number | null;
+            /**
+             * Overhead Ms
+             * @description gateway overhead (total minus upstream)
+             */
+            overhead_ms?: number | null;
             /** Project Id */
             project_id: string | null;
             /** Provider Slug */
@@ -3748,6 +4460,11 @@ export interface components {
             stream: boolean;
             /** Total Ms */
             total_ms: number | null;
+            /**
+             * Upstream Ms
+             * @description time spent in upstream calls
+             */
+            upstream_ms?: number | null;
         };
         /** UsageGroupOut */
         UsageGroupOut: {
@@ -3784,23 +4501,25 @@ export interface components {
             /** Error Type */
             type: string;
         };
-        /** VersionOut */
-        VersionOut: {
-            /** Comment */
-            comment: string;
-            /** Config */
-            config: {
-                [key: string]: unknown;
-            };
+        /** VersionInfo */
+        VersionInfo: {
             /**
-             * Created At
-             * Format: date-time
+             * Git Sha
+             * @description git commit of the build, when known
              */
-            created_at: string;
-            /** Id */
-            id: string;
-            /** Version */
-            version: number;
+            git_sha: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Protocols
+             * @description wire protocols served under /v1
+             */
+            protocols: string[];
+            /**
+             * Version
+             * @description semantic version of this build
+             */
+            version: string;
         };
     };
     responses: never;
@@ -3838,6 +4557,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CursorPage_AuditOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_audit_admin_api_audit_export_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+                until?: string | null;
+                /** @description exact action or prefix ending with '.' */
+                action?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JSON Lines, one event per line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": unknown;
                 };
             };
             /** @description Validation Error */
@@ -3918,6 +4672,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_content_admin_api_content_purge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurgeOut"];
                 };
             };
         };
@@ -5410,6 +6184,41 @@ export interface operations {
             };
         };
     };
+    probe_model_admin_api_models__model_id__probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     playground_admin_api_playground_post: {
         parameters: {
             query?: never;
@@ -6117,6 +6926,142 @@ export interface operations {
             };
         };
     };
+    save_draft_admin_api_routes__route_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_draft_admin_api_routes__route_id__draft_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_draft_admin_api_routes__route_id__draft_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishCheckResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_draft_admin_api_routes__route_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                route_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rollback_admin_api_routes__route_id__rollback_post: {
         parameters: {
             query?: never;
@@ -6169,7 +7114,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VersionOut"][];
+                    "application/json": components["schemas"]["RouteVersionOut"][];
                 };
             };
             /** @description Validation Error */
@@ -6434,6 +7379,41 @@ export interface operations {
             };
         };
     };
+    export_traces_admin_api_traces_export_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+                until?: string | null;
+                status?: string | null;
+                project_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JSON Lines, one trace per line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_trace_admin_api_traces__request_id__get: {
         parameters: {
             query?: never;
@@ -6452,6 +7432,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TraceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_latency_admin_api_usage_latency_get: {
+        parameters: {
+            query?: {
+                /** @description default: 24 hours before `until` */
+                since?: string | null;
+                /** @description default: now */
+                until?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatencyReport"];
                 };
             };
             /** @description Validation Error */
@@ -6668,9 +7682,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": components["schemas"]["VersionInfo"];
                 };
             };
         };

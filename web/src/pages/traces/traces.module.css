@@ -1,0 +1,28 @@
+/* Traces list: cells that must stay on one line, and long ids that truncate instead of breaking. */
+.nowrap {
+  white-space: nowrap;
+}
+.cost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+/* Two-line name cell (id over a muted detail line); each line truncates with an ellipsis. The cap is
+   relative to the table's own width (DataTable is an inline-size container), so it grows with it. */
+.idCell {
+  display: grid;
+  gap: 1px;
+  max-width: clamp(160px, 24cqi, 360px);
+  min-width: 0;
+}
+.idCell > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.idCell > :last-child:not(:first-child) {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}

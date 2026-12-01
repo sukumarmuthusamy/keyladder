@@ -33,6 +33,7 @@ export interface SettingsValues {
   paid_usage_enabled?: boolean;
   kill_switch?: boolean;
   content_capture?: boolean;
+  content_capture_retention_hours?: number;
   trace_retention_days?: number;
   audit_retention_days?: number;
   unknown_capability_policy?: string;
@@ -57,6 +58,8 @@ export interface RouteConfig {
     min_quality_tier?: number | null;
     providers_allow?: string[] | null;
     providers_deny?: string[] | null;
+    /** capabilities every candidate must have (the `reasoning` and `exact` presets use this) */
+    require_capabilities?: string[];
   };
   max_attempts?: number;
   deadline_ms?: number | null;
@@ -65,6 +68,8 @@ export interface RouteConfig {
   unknown_capability?: 'reject' | 'allow' | null;
   retry_uncertain?: boolean;
   stream_first_byte_timeout_ms?: number | null;
+  /** per-request cost ceiling (estimated maximum cost, micro-USD); paid candidates above it are rejected */
+  max_cost_micro_usd?: number | null;
   [k: string]: unknown;
 }
 

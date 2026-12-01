@@ -338,6 +338,62 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 }
 
 /**
+ * POST a JSON body and return the raw response for the caller to read as a stream (server-sent events).
+ * Errors before the stream starts (non-2xx) are parsed into an ApiError exactly like apiRequest's; the
+ * request token and Origin rules are the same. No timeout: the caller aborts with `signal`.
+ */
+export async function apiStream(
+  path: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const headers = new Headers({
+    Accept: 'text/event-stream',
+    'Content-Type': 'application/json',
+  });
+  const token = await config.csrfTokenSource();
+  if (token) headers.set(CSRF_HEADER, token);
+  let res: Response;
+  try {
+    res = await config.fetch(buildUrl(path), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal,
+      credentials: 'same-origin',
+      redirect: 'error',
+      cache: 'no-store',
+    });
+  } catch (e) {
+    if (signal?.aborted) {
+      throw new ApiError({
+        code: 'aborted',
+        message: 'Request cancelled.',
+        status: 0,
+        retryable: false,
+      });
+    }
+    throw new ApiError({
+      code: 'network_error',
+      message: 'Could not reach the gateway. Check that Keyladder is running.',
+      status: 0,
+      retryable: true,
+      details: e instanceof Error ? e.message : undefined,
+    });
+  }
+  if (!res.ok) {
+    const data = await readBody(res).catch(() => undefined);
+    const error = parseErrorBody(res.status, data, res.headers.get('x-request-id'));
+    if (res.status === 401 || (res.status === 403 && REAUTH_CODES.has(error.code))) {
+      storeCsrfToken(null);
+      config.onUnauthorized({ path, error });
+    }
+    throw error;
+  }
+  return res;
+}
+
+/**
  * Download an attachment (e.g. an eval report) with the session's request token, as a Blob.
  * The file is handed to the browser's download machinery; its content is never inserted into the page.
  */

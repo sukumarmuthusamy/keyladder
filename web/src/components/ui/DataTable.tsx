@@ -27,6 +27,11 @@ export interface Column<T> {
   rowHeader?: boolean;
   /** Hidden in the collapsed layout (keep it for secondary detail only). */
   hideWhenCollapsed?: boolean;
+  /**
+   * Hidden while the table is narrower than 960px (and in the collapsed layout), so the columns that
+   * matter keep readable widths. Secondary detail only: it must be available elsewhere.
+   */
+  hideWhenNarrow?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -140,7 +145,8 @@ export function DataTable<T>({
             className: cx(
               styles.cell,
               c.align === 'end' && styles.end,
-              c.hideWhenCollapsed && styles.secondary,
+              (c.hideWhenCollapsed || c.hideWhenNarrow) && styles.secondary,
+              c.hideWhenNarrow && styles.narrowHidden,
             ),
             'data-label': label(c),
           };
@@ -185,7 +191,11 @@ export function DataTable<T>({
                   key={c.id}
                   scope="col"
                   aria-sort={ariaSort}
-                  className={cx(styles.th, c.align === 'end' && styles.end)}
+                  className={cx(
+                    styles.th,
+                    c.align === 'end' && styles.end,
+                    c.hideWhenNarrow && styles.narrowHidden,
+                  )}
                   style={c.width ? { width: c.width } : undefined}
                 >
                   {c.sortValue ? (

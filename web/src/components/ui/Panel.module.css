@@ -18,6 +18,17 @@
   gap: 2px;
   min-width: 0;
 }
+/* pinActions: titles take the remaining width and wrap; the actions never drop below them. */
+.pinned {
+  flex-wrap: nowrap;
+}
+.pinned .titles {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+}
+.pinned .actions {
+  flex: none;
+}
 .title {
   font-size: var(--text-md);
 }

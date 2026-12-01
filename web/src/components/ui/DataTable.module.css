@@ -88,6 +88,13 @@ th.cell {
   padding: var(--space-3);
 }
 
+/* hideWhenNarrow: low-priority columns give their width to the others in a narrow table. */
+@container (max-width: 960px) {
+  .narrowHidden {
+    display: none;
+  }
+}
+
 /* Collapsed (card) layout for narrow containers. */
 @container (max-width: 640px) {
   .table,

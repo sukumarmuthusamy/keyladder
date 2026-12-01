@@ -203,6 +203,51 @@ describe('Eval Lab', () => {
     expect(document.querySelector('script')).toBeNull();
   });
 
+  it('run detail: a long selection collapses to its count with a disclosure', async () => {
+    const ids = Array.from({ length: 54 }, (_, i) => `policy.scenario-${i + 1}`);
+    const { user, container } = renderApp(
+      '/evals/runs/run1',
+      fakeGateway({
+        '/admin/api/evals/runs/run1': summary('passed', {
+          scenario_ids: ids,
+          gates: null,
+          report: null,
+        }),
+      }),
+    );
+    const toggle = await screen.findByRole('button', { name: '54 scenarios' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('policy.scenario-1')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Selected scenarios' })).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const list = screen.getByRole('list', { name: 'Selected scenarios' });
+    expect(toggle).toHaveAttribute('aria-controls', list.id);
+    expect(within(list).getAllByRole('listitem')).toHaveLength(54);
+    expect(within(list).getByText('policy.scenario-54')).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+    // Keyboard: Enter collapses it again.
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('list', { name: 'Selected scenarios' })).toBeNull();
+  });
+
+  it('run detail: a short selection is listed inline; none means all scenarios', async () => {
+    renderApp(
+      '/evals/runs/run1',
+      fakeGateway({
+        '/admin/api/evals/runs/run1': summary('passed', {
+          scenario_ids: ['policy.a', 'policy.b'],
+          gates: null,
+          report: null,
+        }),
+      }),
+    );
+    expect(await screen.findByText('policy.a, policy.b')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /scenarios$/ })).toBeNull();
+  });
+
   it('compares two runs', async () => {
     renderApp(
       '/evals/compare?a=r1&b=r2',

@@ -243,8 +243,9 @@ test('every main page renders real data accessibly', async ({ page, state }) => 
   await page.goto(`${state.baseURL}/playground`);
   await page.getByRole('combobox', { name: 'Project' }).selectOption({ label: 'DEMO project' });
   await page.getByRole('combobox', { name: 'model', exact: true }).fill('demo');
-  await page.getByRole('button', { name: 'Send request' }).click();
-  const traceLink = page.getByRole('link', { name: /^req_/ });
+  await page.getByRole('textbox', { name: 'User message' }).fill('Say hello.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const traceLink = page.getByRole('link', { name: /^Decision trace req_/ });
   await expect(traceLink).toBeVisible();
   await expectAccessible(page, 'playground result');
   await traceLink.click();
@@ -323,7 +324,7 @@ test('screenshots (KEYLADDER_SCREENS_DIR)', async ({ page, state }) => {
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       if (before) await before();
       await page.waitForTimeout(400);
-      // Clip to the page width: Chromium's full-page capture otherwise widens to the scrollable chain's content.
+      // Clip to the page width: Chromium's full-page capture otherwise widens to any scrollable region's content.
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       await page.screenshot({
         path: `${dir}/${name}-${scheme}.png`,
