@@ -40,7 +40,7 @@ from keyladder.security.crypto import (
 from keyladder.security.fs import fsync_dir
 from keyladder.security.master_key import PENDING_SUFFIX, LoadedMasterKey, write_key_file
 from keyladder.services.audit import CLI, record_audit
-from keyladder.services.backup import create_backup
+from keyladder.services.backup import BACKUP_SUFFIX, create_backup
 
 log = logging.getLogger("keyladder.key_rotation")
 
@@ -160,7 +160,7 @@ async def rotate_master_key(
         raise RotationError(f"{pending} already exists; remove it or finish the previous rotation first")
     # Step 1: logical backup of the database (sealed with the current key).
     backup = await create_backup(
-        engine, maker, backups_dir / f"pre-rotation-{stamp}.zip", clock=clock, master=current.key
+        engine, maker, backups_dir / f"pre-rotation-{stamp}{BACKUP_SUFFIX}", clock=clock, master=current.key
     )
     # Step 2: durable copy of the current key, kept until the operator deletes it.
     key_backup: Path | None = None

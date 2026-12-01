@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import json
 import logging
 import stat
 import zipfile
@@ -17,7 +19,18 @@ from keyladder.runtime import open_runtime
 from keyladder.security.crypto import MasterKey, MasterKeyError
 from keyladder.security.master_key import PENDING_SUFFIX, write_key_file
 from keyladder.services import credentials as creds
-from keyladder.services.backup import BackupError, create_backup, read_backup, restore_backup
+from keyladder.services.backup import (
+    ENVELOPE_MAGIC,
+    BackupError,
+    create_backup,
+    decrypt_archive,
+    encrypt_archive,
+    is_encrypted_archive,
+    prune_backups,
+    read_backup,
+    restore_backup,
+    seal_manifest,
+)
 from keyladder.services.env_import import import_env_credentials
 from keyladder.services.key_rotation import RotationError, rewrap_all, rotate_master_key
 from tests.conftest import make_settings
@@ -30,6 +43,25 @@ async def _secrets(maker, master: MasterKey) -> dict[str, str]:  # type: ignore[
     async with maker() as db:
         rows = (await db.execute(select(Credential))).scalars().all()
         return {r.name: creds.decrypt_credential_secret(master, r) for r in rows}
+
+
+def _header(raw: bytes) -> bytes:
+    start = len(ENVELOPE_MAGIC) + 4
+    return raw[start : start + int.from_bytes(raw[len(ENVELOPE_MAGIC) : start])]
+
+
+def _as_v2_zip(zip_bytes: bytes, master: MasterKey) -> bytes:
+    """What ``keyladder backup`` wrote before the envelope existed: the same zip, manifest version 2."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as src, zipfile.ZipFile(out, "w") as dst:
+        for name in src.namelist():
+            content = src.read(name)
+            if name == "manifest.json":
+                manifest = json.loads(content)
+                manifest["format_version"] = 2
+                content = json.dumps(seal_manifest(manifest, master)).encode()
+            dst.writestr(name, content)
+    return out.getvalue()
 
 
 class TestMasterKey:
@@ -181,11 +213,17 @@ class TestBackup:
         info = await create_backup(rt.engine, rt.sessionmaker, archive, clock=clock, master=rt.master_key)
         await rt.close()
         assert info.row_counts["credentials"] == 1 and stat.S_IMODE(archive.stat().st_mode) == 0o600
-        with zipfile.ZipFile(archive) as z:
+        raw = archive.read_bytes()
+        assert raw.startswith(ENVELOPE_MAGIC) and is_encrypted_archive(archive)
+        # Nothing of the zip is visible in the file: no member names, no manifest, no table rows.
+        for marker in (b"manifest.json", b"tables/", b"credentials", b"schema_revision", b"PK\x03\x04"):
+            assert marker not in raw
+        with zipfile.ZipFile(io.BytesIO(decrypt_archive(archive, rt.master_key))) as z:
             blob = b"".join(z.read(n) for n in z.namelist())
             assert "master.key" not in " ".join(z.namelist())
-        assert SECRET.encode() not in blob
-        assert rt.master_key.to_b64().encode() not in blob
+            assert json.loads(z.read("manifest.json"))["format_version"] == 3
+        assert SECRET.encode() not in blob and SECRET.encode() not in raw
+        assert rt.master_key.to_b64().encode() not in blob + raw
         data = read_backup(archive, rt.master_key)
         target = create_engine(f"sqlite+aiosqlite:///{tmp_path / 'restored.db'}")
         try:
@@ -218,20 +256,96 @@ class TestBackup:
 
     async def test_tampered_archive_rejected(self, tmp_path: Path, data_dir: Path, clock: FakeClock) -> None:
         rt = await self._populated(data_dir, clock)
-        archive = tmp_path / "b.zip"
+        archive = tmp_path / "b.klbak"
         await create_backup(rt.engine, rt.sessionmaker, archive, clock=clock, master=rt.master_key)
         await rt.close()
-        tampered = tmp_path / "t.zip"
-        with zipfile.ZipFile(archive) as src, zipfile.ZipFile(tampered, "w") as dst:
+        # Someone with the key changes a table inside the envelope without re-sealing the manifest.
+        inner = io.BytesIO(decrypt_archive(archive, rt.master_key))
+        changed = io.BytesIO()
+        with zipfile.ZipFile(inner) as src, zipfile.ZipFile(changed, "w") as dst:
             for name in src.namelist():
                 content = src.read(name)
                 if name == "tables/projects.jsonl":
                     content += b'{"id":"X"}\n'
                 dst.writestr(name, content)
+        tampered = tmp_path / "t.klbak"
+        encrypt_archive(changed.getvalue(), tampered, rt.master_key)
         with pytest.raises(BackupError, match="checksum"):
             read_backup(tampered, rt.master_key)
         with pytest.raises(BackupError):
             read_backup(tmp_path / "missing.zip", rt.master_key)
+
+    async def test_envelope_detects_flipped_truncated_and_extended_files(
+        self, tmp_path: Path, data_dir: Path, clock: FakeClock
+    ) -> None:
+        rt = await self._populated(data_dir, clock)
+        archive = tmp_path / "b.klbak"
+        await create_backup(rt.engine, rt.sessionmaker, archive, clock=clock, master=rt.master_key)
+        await rt.close()
+        raw = archive.read_bytes()
+        kek = rt.master_key.kek_id.encode()
+        variants = {
+            "flipped body": raw[:-20] + bytes([raw[-20] ^ 1]) + raw[-19:],
+            "truncated": raw[:-1],
+            "dropped last segment": raw[: len(raw) - 100],
+            "extended": raw + b"\x00" * 40,
+            # the header is the AAD of every segment: changing it (still valid JSON) breaks every segment
+            "edited header": raw.replace(kek, b"0" * len(kek), 1),
+            "not a backup": b"hello world",
+        }
+        for name, content in variants.items():
+            bad = tmp_path / f"{name.replace(' ', '-')}.klbak"
+            bad.write_bytes(content)
+            with pytest.raises(BackupError, match=r"authentication failed|not a Keyladder|invalid"):
+                read_backup(bad, rt.master_key)
+
+    async def test_wrong_key_is_named_in_the_error(
+        self, tmp_path: Path, data_dir: Path, clock: FakeClock
+    ) -> None:
+        rt = await self._populated(data_dir, clock)
+        archive = tmp_path / "b.klbak"
+        await create_backup(rt.engine, rt.sessionmaker, archive, clock=clock, master=rt.master_key)
+        await rt.close()
+        wrong = MasterKey.generate()
+        with pytest.raises(BackupError, match=f"master key \\(id {wrong.kek_id}\\) does not match"):
+            read_backup(archive, wrong)
+
+    async def test_two_backups_use_different_keys_and_nonces(
+        self, tmp_path: Path, data_dir: Path, clock: FakeClock
+    ) -> None:
+        rt = await self._populated(data_dir, clock)
+        a, b = tmp_path / "a.klbak", tmp_path / "b.klbak"
+        await create_backup(rt.engine, rt.sessionmaker, a, clock=clock, master=rt.master_key)
+        await create_backup(rt.engine, rt.sessionmaker, b, clock=clock, master=rt.master_key)
+        await rt.close()
+        header_a = json.loads(_header(a.read_bytes()))
+        header_b = json.loads(_header(b.read_bytes()))
+        assert header_a["salt"] != header_b["salt"] and header_a["nonce_prefix"] != header_b["nonce_prefix"]
+        assert header_a["kdf_info"] == "keyladder:backup-archive-encryption"
+        assert decrypt_archive(a, rt.master_key) == decrypt_archive(b, rt.master_key)
+
+    async def test_legacy_unencrypted_v2_archive_still_restores_with_a_warning(
+        self, tmp_path: Path, data_dir: Path, clock: FakeClock, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        rt = await self._populated(data_dir, clock)
+        archive = tmp_path / "b.klbak"
+        await create_backup(rt.engine, rt.sessionmaker, archive, clock=clock, master=rt.master_key)
+        await rt.close()
+        legacy = tmp_path / "legacy.zip"
+        legacy.write_bytes(_as_v2_zip(decrypt_archive(archive, rt.master_key), rt.master_key))
+        with caplog.at_level(logging.WARNING, logger="keyladder.services.backup"):
+            data = read_backup(legacy, rt.master_key)
+        assert data.encrypted is False and "unencrypted format v2" in caplog.text
+        target = create_engine(f"sqlite+aiosqlite:///{tmp_path / 'restored.db'}")
+        try:
+            counts = await restore_backup(target, data, rt.master_key, clock=clock)
+            assert counts["credentials"] == 1
+            assert await _secrets(create_sessionmaker(target), rt.master_key) == {"main": SECRET}
+        finally:
+            await target.dispose()
+        # A v2 zip is still authenticated: the wrong key is refused.
+        with pytest.raises(BackupError, match="does not match"):
+            read_backup(legacy, MasterKey.generate())
 
     async def test_refuses_to_overwrite(self, tmp_path: Path, data_dir: Path, clock: FakeClock) -> None:
         rt = await self._populated(data_dir, clock)
@@ -322,3 +436,25 @@ class TestEnvImport:
                 assert (hyphenated, "k1") in created
         finally:
             await rt.close()
+
+
+class TestBackupRetention:
+    def test_prune_keeps_the_newest_automatic_backups_only(self, tmp_path: Path) -> None:
+        names = [
+            "keyladder-backup-20260101T000000Z.zip",  # format v2 name
+            "keyladder-backup-20260102T000000Z.klbak",
+            "keyladder-backup-20260103T000000Z.klbak",
+            "keyladder-backup-20260104T000000Z.klbak",
+            "pre-rotation-20251231T000000000000Z.klbak",  # safety copies are never pruned
+            "pre-restore-20251231T000000000000Z.zip",
+            "my-own-name.klbak",
+            "keyladder-backup-latest.klbak",  # no timestamp: not ours
+        ]
+        for name in names:
+            (tmp_path / name).write_bytes(b"x")
+        removed = prune_backups(tmp_path, 2)
+        assert [p.name for p in removed] == names[:2]
+        assert sorted(p.name for p in tmp_path.iterdir()) == sorted(names[2:])
+        assert prune_backups(tmp_path, 2) == []
+        with pytest.raises(BackupError, match="at least 1"):
+            prune_backups(tmp_path, 0)

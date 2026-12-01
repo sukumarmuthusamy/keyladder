@@ -1,11 +1,17 @@
-"""Routes (aliases clients send as ``model``) with immutable versions and rollback."""
+"""Routes (aliases clients send as ``model``) with immutable versions, drafts, publishing and rollback.
+
+ADR 0010: a draft (``PUT /routes/{id}/draft``) never affects traffic. ``POST /routes/{id}/publish`` (comment
+required) turns it into a new current version only if it validates and the synthetic check set passes
+(``services.route_publish``). ``POST /routes`` and ``PATCH`` with ``config`` still publish directly, like
+``keyladder apply`` (scripts and config-as-code), with schema validation but without the synthetic checks.
+"""
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -24,11 +30,13 @@ from keyladder.api.admin.common import (
 from keyladder.api.deps import DB, Ctx, Principal
 from keyladder.db.models import Route, RouteVersion
 from keyladder.db.tx import write_tx
-from keyladder.errors import conflict, invalid, not_found
+from keyladder.errors import ErrorCode, GatewayError, conflict, invalid, not_found
 from keyladder.ids import new_ulid
 from keyladder.services.audit import record_audit
 from keyladder.services.config_io import add_route_version
-from keyladder.services.route_config import RouteConfigError, validate_route_config
+from keyladder.services.inference_runtime import GatewayRuntime
+from keyladder.services.route_config import RouteConfigError, check_structure, validate_route_config
+from keyladder.services.route_publish import run_publish_checks
 
 router = APIRouter(prefix="/routes", tags=["routes"])
 
@@ -53,7 +61,7 @@ class Rollback(StrictModel):
     comment: str = Field(default="", max_length=500)
 
 
-class VersionOut(OutModel):
+class RouteVersionOut(OutModel):
     id: str
     version: int
     config: dict[str, Any]
@@ -61,12 +69,62 @@ class VersionOut(OutModel):
     created_at: datetime
 
 
+class DraftIn(StrictModel):
+    config: dict[str, Any] = Field(description="saved after structural checks only; publish validates fully")
+    comment: str = Field(default="", max_length=500, description="a working note kept with the draft")
+
+
+class PublishIn(StrictModel):
+    comment: str = Field(min_length=1, max_length=500, description="required: why this version exists")
+    project_id: str | None = Field(
+        default=None, description="run the synthetic checks as this project (its credential restrictions)"
+    )
+
+
+class CheckIn(StrictModel):
+    project_id: str | None = None
+
+
+class DraftValidation(BaseModel):
+    ok: bool
+    error: str | None = None
+
+
+class DraftOut(BaseModel):
+    config: dict[str, Any]
+    comment: str
+    updated_at: datetime | None
+    base_version: int | None = Field(description="the published version the draft was started from")
+    stale: bool = Field(description="the published version changed since the draft was started")
+    validation: DraftValidation
+
+
+class PublishCheck(BaseModel):
+    name: str
+    description: str
+    ok: bool
+    message: str
+    eligible: list[str]
+    deferred: list[str] = Field(description="eligible by configuration, unavailable right now (transient)")
+    reasons: dict[str, int] = Field(description="rejection reason codes and how many candidates had each")
+    notes: list[str]
+
+
+class PublishCheckResult(BaseModel):
+    valid: bool
+    ok: bool
+    message: str
+    error: str | None = None
+    checks: list[PublishCheck]
+
+
 class RouteOut(BaseModel):
     id: str
     name: str
     description: str
     enabled: bool
-    current_version: VersionOut | None
+    current_version: RouteVersionOut | None
+    draft: DraftOut | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -78,6 +136,25 @@ def _validated(config: dict[str, Any]) -> dict[str, Any]:
         raise invalid(f"invalid route config: {exc}", param="config") from exc
 
 
+def _draft_out(row: Route, current: RouteVersion | None) -> DraftOut | None:
+    if row.draft_config is None:
+        return None
+    try:
+        validate_route_config(row.draft_config)
+        validation = DraftValidation(ok=True)
+    except RouteConfigError as exc:
+        validation = DraftValidation(ok=False, error=f"invalid route config: {exc}")
+    current_no = current.version if current else None
+    return DraftOut(
+        config=row.draft_config,
+        comment=row.draft_comment or "",
+        updated_at=row.draft_updated_at,
+        base_version=row.draft_base_version,
+        stale=row.draft_base_version != current_no,
+        validation=validation,
+    )
+
+
 async def _out(db: DB, row: Route) -> RouteOut:
     version = await db.get(RouteVersion, row.current_version_id) if row.current_version_id else None
     return RouteOut(
@@ -85,10 +162,23 @@ async def _out(db: DB, row: Route) -> RouteOut:
         name=row.name,
         description=row.description,
         enabled=row.enabled,
-        current_version=VersionOut.model_validate(version) if version else None,
+        current_version=RouteVersionOut.model_validate(version) if version else None,
+        draft=_draft_out(row, version),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
+
+
+def _health_policy(request: Request) -> dict[str, Any]:
+    runtime = getattr(request.app.state, "gateway", None)
+    return {"health_policy": runtime.health_policy} if isinstance(runtime, GatewayRuntime) else {}
+
+
+def _clear_draft(row: Route) -> None:
+    row.draft_config = None
+    row.draft_comment = None
+    row.draft_updated_at = None
+    row.draft_base_version = None
 
 
 @router.get("", response_model=Page[RouteOut])
@@ -159,8 +249,134 @@ async def update_route(route_id: str, body: RouteUpdate, ctx: Ctx, db: DB, owner
         return await _out(db, row)
 
 
-@router.get("/{route_id}/versions", response_model=list[VersionOut])
-async def list_versions(route_id: str, db: DB, _: Principal) -> list[VersionOut]:
+@router.put("/{route_id}/draft", response_model=RouteOut)
+async def save_draft(route_id: str, body: DraftIn, ctx: Ctx, db: DB, owner: Principal) -> RouteOut:
+    """Save (replace) the route's draft. Traffic keeps using the published version; the config version is
+    not bumped. Only structural checks apply here; the response says whether the draft validates."""
+    try:
+        config = check_structure(body.config)
+    except RouteConfigError as exc:
+        raise invalid(f"invalid route config: {exc}", param="config") from exc
+    async with write_tx(db):
+        row = await get_or_404(db, Route, route_id, "route")
+        current = await db.get(RouteVersion, row.current_version_id) if row.current_version_id else None
+        if row.draft_config is None:
+            row.draft_base_version = current.version if current else None
+        row.draft_config = config
+        row.draft_comment = body.comment
+        row.draft_updated_at = ctx.clock.now()
+        await record_audit(
+            db,
+            owner.actor,
+            "route.draft.save",
+            "route",
+            row.id,
+            clock=ctx.clock,
+            details={"name": row.name, "base_version": row.draft_base_version},
+        )
+        return await _out(db, row)
+
+
+@router.delete("/{route_id}/draft", response_model=RouteOut)
+async def discard_draft(route_id: str, ctx: Ctx, db: DB, owner: Principal) -> RouteOut:
+    async with write_tx(db):
+        row = await get_or_404(db, Route, route_id, "route")
+        if row.draft_config is not None:
+            _clear_draft(row)
+            await record_audit(
+                db, owner.actor, "route.draft.discard", "route", row.id, clock=ctx.clock, details={}
+            )
+        return await _out(db, row)
+
+
+@router.post("/{route_id}/draft/check", response_model=PublishCheckResult)
+async def check_draft(
+    route_id: str, body: CheckIn, request: Request, ctx: Ctx, db: DB, _: Principal
+) -> PublishCheckResult:
+    """Run the publish validation and synthetic check set on the draft without publishing."""
+    row = await get_or_404(db, Route, route_id, "route")
+    name, draft = row.name, row.draft_config
+    await db.rollback()
+    report = await run_publish_checks(
+        ctx.sessionmaker,
+        route_name=name,
+        config=draft,
+        now=ctx.clock.now(),
+        project_id=body.project_id,
+        **_health_policy(request),
+    )
+    return PublishCheckResult.model_validate(report.as_dict())
+
+
+@router.post("/{route_id}/publish", response_model=RouteOut)
+async def publish_draft(
+    route_id: str, body: PublishIn, request: Request, ctx: Ctx, db: DB, owner: Principal
+) -> RouteOut:
+    """Publish the draft as a new version (it becomes current; the config version is bumped).
+
+    Refused with ``409`` when there is no draft or it equals the published config, ``400`` when it does not
+    validate, and ``422 publish_checks_failed`` (``error.details`` = every check) when no synthetic check
+    finds an eligible candidate."""
+    row = await get_or_404(db, Route, route_id, "route")
+    name, draft = row.name, row.draft_config
+    await db.rollback()
+    if draft is None:
+        raise conflict("the route has no draft to publish")
+    report = await run_publish_checks(
+        ctx.sessionmaker,
+        route_name=name,
+        config=draft,
+        now=ctx.clock.now(),
+        project_id=body.project_id,
+        **_health_policy(request),
+    )
+    if not report.valid:
+        raise invalid(report.message, param="draft")
+    if not report.ok:
+        raise GatewayError(
+            ErrorCode.publish_checks_failed,
+            f"publish refused: {report.message}",
+            422,
+            details=[c.as_dict() for c in report.checks],
+        )
+    assert report.config is not None
+    async with write_tx(db):
+        # row lock on PostgreSQL (SQLite already holds the write lock): one publish at a time per route
+        locked = (
+            await db.execute(select(Route).where(Route.id == route_id).with_for_update())
+        ).scalar_one_or_none()
+        if locked is None:
+            raise not_found("route")
+        row = locked
+        if row.draft_config != draft:
+            raise conflict("the draft changed while it was being checked; publish again")
+        current = await db.get(RouteVersion, row.current_version_id) if row.current_version_id else None
+        if current is not None and current.config == report.config:
+            raise conflict(
+                f"the draft is identical to the published version v{current.version}; discard it instead"
+            )
+        version = await add_route_version(db, row, report.config, comment=body.comment, clock=ctx.clock)
+        _clear_draft(row)
+        await record_audit(
+            db,
+            owner.actor,
+            "route.publish",
+            "route",
+            row.id,
+            clock=ctx.clock,
+            details={
+                "name": row.name,
+                "from_version": current.version if current else None,
+                "version": version.version,
+                "comment": body.comment,
+                "checks": {c.name: c.ok for c in report.checks},
+            },
+        )
+        return await _out(db, row)
+
+
+@router.get("/{route_id}/versions", response_model=list[RouteVersionOut])
+async def list_versions(route_id: str, db: DB, _: Principal) -> list[RouteVersionOut]:
     await get_or_404(db, Route, route_id, "route")
     rows = (
         await db.execute(
@@ -169,7 +385,7 @@ async def list_versions(route_id: str, db: DB, _: Principal) -> list[VersionOut]
             .order_by(RouteVersion.version.desc())
         )
     ).scalars()
-    return [VersionOut.model_validate(r) for r in rows]
+    return [RouteVersionOut.model_validate(r) for r in rows]
 
 
 @router.post("/{route_id}/rollback", response_model=RouteOut)

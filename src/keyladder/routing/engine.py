@@ -64,7 +64,13 @@ class RejectedCandidate:
 
 @dataclass(frozen=True, slots=True)
 class PlanError:
-    code: Literal["model_not_found", "route_not_allowed_for_key", "kill_switch", "no_eligible_candidates"]
+    code: Literal[
+        "model_not_found",
+        "model_not_served",
+        "route_not_allowed_for_key",
+        "kill_switch",
+        "no_eligible_candidates",
+    ]
     message: str
 
 
@@ -264,6 +270,12 @@ def estimate_max_cost(d: DeploymentSnap, reqs: Requirements) -> int | None:
     return cost_micro_usd(pricing, reqs.estimated_input_tokens, max_output_for_estimate(d, reqs))
 
 
+def cost_ceiling(route: RouteConfig, ctx: RequestContext) -> int | None:
+    """The per-request cost ceiling: the lower of the route's and the key's ``max_cost_micro_usd``."""
+    values = [v for v in (route.max_cost_micro_usd, ctx.max_cost_micro_usd) if v is not None]
+    return min(values) if values else None
+
+
 def _allowed_for_key(ctx: RequestContext, d: DeploymentSnap, *, concrete: bool) -> bool:
     """Key/project model scope. A key restricted to aliases (``allowed_routes`` set) without an explicit
     ``allowed_models`` list may not pin concrete models: otherwise pinning would bypass the allowed
@@ -323,8 +335,8 @@ def _filter_reasons(
         reasons.append("model_retired")
     if health.disabled_reason:
         reasons.append("deployment_disabled")
-    # 3. capabilities and limits of the model
-    for cap in reqs.required_capabilities():
+    # 3. capabilities and limits of the model (the request's, then the route's own requirements)
+    for cap in dict.fromkeys((*reqs.required_capabilities(), *f.require_capabilities)):
         r = _capability_reason(cap, model.capability(cap), allow_unknown)
         if r:
             reasons.append(r)
@@ -355,6 +367,12 @@ def _filter_reasons(
             reasons.append("credential_paid_not_allowed")
         if model.pricing is None:
             reasons.append("price_unknown")
+        # Per-request cost ceiling (paid only: a free deployment costs nothing; an unknown price is
+        # already refused above).
+        ceiling = cost_ceiling(route, ctx)
+        est = estimate_max_cost(d, reqs)
+        if ceiling is not None and est is not None and est > ceiling:
+            reasons.append("cost_ceiling_exceeded")
     # 5. transient health and limits
     probe = False
     state = effective_circuit(health, now)
@@ -522,14 +540,13 @@ def plan(
         resolution, target = _resolve_concrete(requested_model, deployments)
         route_name = None
         if target is None:
-            return _empty_plan(
-                requested_model,
-                "unknown",
-                None,
-                RouteConfig(),
-                PlanError("model_not_found", f"no route or model named '{requested_model}'"),
-                snapshot,
+            unserved = snapshot.unserved_models.get(requested_model)
+            unknown = (
+                PlanError("model_not_served", unserved)
+                if unserved is not None
+                else PlanError("model_not_found", f"no route or model named '{requested_model}'")
             )
+            return _empty_plan(requested_model, "unknown", None, RouteConfig(), unknown, snapshot)
         # A concrete model is a pin: only that model's deployments, never another model.
         route = RouteConfig(targets=(target,), allow_model_fallback=False)
 

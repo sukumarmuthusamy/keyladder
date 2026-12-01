@@ -357,6 +357,7 @@
                 "type": "null"
               }
             ],
+            "description": "upstream time of this attempt",
             "title": "Latency Ms"
           },
           "model_id": {
@@ -388,6 +389,18 @@
               }
             ],
             "title": "Output Tokens"
+          },
+          "overhead_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gateway time before dispatch",
+            "title": "Overhead Ms"
           },
           "provider_slug": {
             "anyOf": [
@@ -725,6 +738,57 @@
         "title": "CapabilityIn",
         "type": "object"
       },
+      "CapturedContentOut": {
+        "description": "Opt-in captured content (``content_capture``), scrubbed of known secrets; present only while kept.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "request_messages": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Messages"
+          },
+          "response_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Text"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "created_at",
+          "expires_at",
+          "request_messages",
+          "response_text",
+          "truncated"
+        ],
+        "title": "CapturedContentOut",
+        "type": "object"
+      },
       "ChangeOut": {
         "properties": {
           "action": {
@@ -766,6 +830,24 @@
           "fields"
         ],
         "title": "ChangeOut",
+        "type": "object"
+      },
+      "CheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          }
+        },
+        "title": "CheckIn",
         "type": "object"
       },
       "CredentialCreate": {
@@ -2152,6 +2234,133 @@
         "title": "DeploymentHealthOut",
         "type": "object"
       },
+      "DeploymentLatency": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "credential_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Name"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "overhead_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gateway time before dispatch (admission, decrypt, ...)",
+            "title": "Overhead P50 Ms"
+          },
+          "overhead_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overhead P95 Ms"
+          },
+          "provider_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Slug"
+          },
+          "successes": {
+            "title": "Successes",
+            "type": "integer"
+          },
+          "upstream_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream P50 Ms"
+          },
+          "upstream_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream P95 Ms"
+          }
+        },
+        "required": [
+          "provider_slug",
+          "credential_id",
+          "credential_name",
+          "model_id",
+          "model",
+          "attempts",
+          "successes",
+          "upstream_p50_ms",
+          "upstream_p95_ms",
+          "overhead_p50_ms",
+          "overhead_p95_ms"
+        ],
+        "title": "DeploymentLatency",
+        "type": "object"
+      },
       "DiscoverOut": {
         "properties": {
           "added": {
@@ -2207,6 +2416,126 @@
           "truncated"
         ],
         "title": "DiscoverOut",
+        "type": "object"
+      },
+      "DraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "default": "",
+            "description": "a working note kept with the draft",
+            "maxLength": 500,
+            "title": "Comment",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": true,
+            "description": "saved after structural checks only; publish validates fully",
+            "title": "Config",
+            "type": "object"
+          }
+        },
+        "required": [
+          "config"
+        ],
+        "title": "DraftIn",
+        "type": "object"
+      },
+      "DraftOut": {
+        "properties": {
+          "base_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the published version the draft was started from",
+            "title": "Base Version"
+          },
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "stale": {
+            "description": "the published version changed since the draft was started",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/DraftValidation"
+          }
+        },
+        "required": [
+          "config",
+          "comment",
+          "updated_at",
+          "base_version",
+          "stale",
+          "validation"
+        ],
+        "title": "DraftOut",
+        "type": "object"
+      },
+      "DraftValidation": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "DraftValidation",
+        "type": "object"
+      },
+      "EstimatedTokensOut": {
+        "properties": {
+          "input": {
+            "title": "Input",
+            "type": "integer"
+          },
+          "max_output": {
+            "title": "Max Output",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input",
+          "max_output"
+        ],
+        "title": "EstimatedTokensOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2328,6 +2657,27 @@
       "KeyCreate": {
         "additionalProperties": false,
         "properties": {
+          "allowed_endpoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "chat",
+                    "messages",
+                    "embeddings",
+                    "models"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = all; e.g. [\"embeddings\"] for an embeddings-only key",
+            "title": "Allowed Endpoints"
+          },
           "allowed_models": {
             "anyOf": [
               {
@@ -2371,6 +2721,20 @@
             ],
             "title": "Expires At"
           },
+          "max_cost_micro_usd": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "per-request cost ceiling in micro-USD (estimated maximum cost); null = none",
+            "title": "Max Cost Micro Usd"
+          },
           "may_use_reserve": {
             "default": false,
             "title": "May Use Reserve",
@@ -2396,6 +2760,20 @@
       },
       "KeyOut": {
         "properties": {
+          "allowed_endpoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Endpoints"
+          },
           "allowed_models": {
             "anyOf": [
               {
@@ -2461,6 +2839,17 @@
             "readOnly": true,
             "title": "Masked Token",
             "type": "string"
+          },
+          "max_cost_micro_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cost Micro Usd"
           },
           "may_use_reserve": {
             "title": "May Use Reserve",
@@ -2558,6 +2947,27 @@
       "KeyUpdate": {
         "additionalProperties": false,
         "properties": {
+          "allowed_endpoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "chat",
+                    "messages",
+                    "embeddings",
+                    "models"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = all; e.g. [\"embeddings\"] for an embeddings-only key",
+            "title": "Allowed Endpoints"
+          },
           "allowed_models": {
             "anyOf": [
               {
@@ -2598,6 +3008,20 @@
               }
             ],
             "title": "Expires At"
+          },
+          "max_cost_micro_usd": {
+            "anyOf": [
+              {
+                "maximum": 1000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "per-request cost ceiling in micro-USD (estimated maximum cost); null = none",
+            "title": "Max Cost Micro Usd"
           },
           "may_use_reserve": {
             "anyOf": [
@@ -2643,6 +3067,161 @@
           "token"
         ],
         "title": "KeyWithToken",
+        "type": "object"
+      },
+      "LatencyReport": {
+        "properties": {
+          "deployments": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentLatency"
+            },
+            "title": "Deployments",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelLatency"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "overall": {
+            "$ref": "#/components/schemas/LatencyStats"
+          },
+          "providers": {
+            "description": "sorted by request count, busiest first",
+            "items": {
+              "$ref": "#/components/schemas/ProviderLatency"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "sample_size": {
+            "title": "Sample Size",
+            "type": "integer"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "truncated": {
+            "description": "true when more than 50000 requests were in range",
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "sample_size",
+          "truncated",
+          "overall",
+          "providers",
+          "models",
+          "deployments"
+        ],
+        "title": "LatencyReport",
+        "type": "object"
+      },
+      "LatencyStats": {
+        "properties": {
+          "errors": {
+            "description": "requests that did not succeed",
+            "title": "Errors",
+            "type": "integer"
+          },
+          "overhead_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gateway overhead: total minus upstream time",
+            "title": "Overhead P50 Ms"
+          },
+          "overhead_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overhead P95 Ms"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "total latency of successful requests, median",
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "requests": {
+            "description": "requests in the window (all outcomes)",
+            "title": "Requests",
+            "type": "integer"
+          },
+          "upstream_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "time in upstream calls (requests that reached one)",
+            "title": "Upstream P50 Ms"
+          },
+          "upstream_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream P95 Ms"
+          }
+        },
+        "required": [
+          "requests",
+          "errors",
+          "p50_ms",
+          "p95_ms",
+          "upstream_p50_ms",
+          "upstream_p95_ms",
+          "overhead_p50_ms",
+          "overhead_p95_ms"
+        ],
+        "title": "LatencyStats",
         "type": "object"
       },
       "LedgerEntryOut": {
@@ -3532,6 +4111,125 @@
           "model_id"
         ],
         "title": "ModelCreate",
+        "type": "object"
+      },
+      "ModelLatency": {
+        "properties": {
+          "errors": {
+            "description": "requests that did not succeed",
+            "title": "Errors",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the provider's model identifier",
+            "title": "Model"
+          },
+          "model_id": {
+            "description": "registry id (models.id)",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "overhead_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gateway overhead: total minus upstream time",
+            "title": "Overhead P50 Ms"
+          },
+          "overhead_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overhead P95 Ms"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "total latency of successful requests, median",
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "provider_slug": {
+            "title": "Provider Slug",
+            "type": "string"
+          },
+          "requests": {
+            "description": "requests in the window (all outcomes)",
+            "title": "Requests",
+            "type": "integer"
+          },
+          "upstream_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "time in upstream calls (requests that reached one)",
+            "title": "Upstream P50 Ms"
+          },
+          "upstream_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream P95 Ms"
+          }
+        },
+        "required": [
+          "requests",
+          "errors",
+          "p50_ms",
+          "p95_ms",
+          "upstream_p50_ms",
+          "upstream_p95_ms",
+          "overhead_p50_ms",
+          "overhead_p95_ms",
+          "provider_slug",
+          "model_id",
+          "model"
+        ],
+        "title": "ModelLatency",
         "type": "object"
       },
       "ModelOut": {
@@ -4426,6 +5124,49 @@
         "title": "PlanRejection",
         "type": "object"
       },
+      "PlannedProbeOut": {
+        "properties": {
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "est_input_tokens": {
+            "title": "Est Input Tokens",
+            "type": "integer"
+          },
+          "max_output_tokens": {
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "boolean"
+          },
+          "probe": {
+            "title": "Probe",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential",
+          "provider",
+          "model",
+          "probe",
+          "est_input_tokens",
+          "max_output_tokens",
+          "paid"
+        ],
+        "title": "PlannedProbeOut",
+        "type": "object"
+      },
       "PlaygroundIn": {
         "additionalProperties": false,
         "properties": {
@@ -4904,6 +5645,320 @@
         "title": "PricingIn",
         "type": "object"
       },
+      "ProbeCredentialOut": {
+        "properties": {
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Class"
+          },
+          "models_listed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Models Listed"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "failed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential",
+          "provider",
+          "status",
+          "detail"
+        ],
+        "title": "ProbeCredentialOut",
+        "type": "object"
+      },
+      "ProbeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_paid": {
+            "default": false,
+            "description": "permit a paid target; it is still refused unless paid_usage_enabled and the credential's paid_allowed are on (same rule as the CLI's --allow-paid)",
+            "title": "Allow Paid",
+            "type": "boolean"
+          },
+          "consent": {
+            "default": false,
+            "description": "must be true to run the probes: they are real (tiny) requests to the provider and count against its quota",
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "probe through this credential (default: the first enabled credential of the model's provider that serves it, by priority)",
+            "title": "Credential Id"
+          },
+          "dry_run": {
+            "default": false,
+            "description": "return the plan only; no probe is sent",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "include_vision": {
+            "default": false,
+            "title": "Include Vision",
+            "type": "boolean"
+          },
+          "reprobe": {
+            "default": false,
+            "description": "re-test verified and probe-recorded unsupported states",
+            "title": "Reprobe",
+            "type": "boolean"
+          }
+        },
+        "title": "ProbeIn",
+        "type": "object"
+      },
+      "ProbeOut": {
+        "properties": {
+          "calls_made": {
+            "title": "Calls Made",
+            "type": "integer"
+          },
+          "confirmed": {
+            "description": "probes were executed (consent given and a plan to run)",
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeCredentialOut"
+            },
+            "title": "Credentials",
+            "type": "array"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "estimated_tokens": {
+            "$ref": "#/components/schemas/EstimatedTokensOut"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeOutcomeOut"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedProbeOut"
+            },
+            "title": "Plan",
+            "type": "array"
+          },
+          "planned_calls": {
+            "title": "Planned Calls",
+            "type": "integer"
+          },
+          "provider_slug": {
+            "title": "Provider Slug",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedProbeOut"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_id",
+          "provider_slug",
+          "model",
+          "credential",
+          "dry_run",
+          "confirmed",
+          "credentials",
+          "plan",
+          "skipped",
+          "outcomes",
+          "calls_made",
+          "planned_calls",
+          "estimated_tokens",
+          "warnings"
+        ],
+        "title": "ProbeOut",
+        "type": "object"
+      },
+      "ProbeOutcomeOut": {
+        "properties": {
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Class"
+          },
+          "finish_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Reason"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "probe": {
+            "title": "Probe",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "response_chars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Chars"
+          },
+          "result": {
+            "enum": [
+              "verified",
+              "unsupported",
+              "inconclusive",
+              "error",
+              "not_run"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "retry_after_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After S"
+          },
+          "written": {
+            "description": "the result was recorded on the model",
+            "title": "Written",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "credential",
+          "provider",
+          "model",
+          "probe",
+          "result",
+          "detail",
+          "written"
+        ],
+        "title": "ProbeOutcomeOut",
+        "type": "object"
+      },
       "ProjectCreate": {
         "additionalProperties": false,
         "properties": {
@@ -5170,6 +6225,106 @@
         "title": "ProviderHealthOut",
         "type": "object"
       },
+      "ProviderLatency": {
+        "properties": {
+          "errors": {
+            "description": "requests that did not succeed",
+            "title": "Errors",
+            "type": "integer"
+          },
+          "overhead_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gateway overhead: total minus upstream time",
+            "title": "Overhead P50 Ms"
+          },
+          "overhead_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overhead P95 Ms"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "total latency of successful requests, median",
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "provider_slug": {
+            "title": "Provider Slug",
+            "type": "string"
+          },
+          "requests": {
+            "description": "requests in the window (all outcomes)",
+            "title": "Requests",
+            "type": "integer"
+          },
+          "upstream_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "time in upstream calls (requests that reached one)",
+            "title": "Upstream P50 Ms"
+          },
+          "upstream_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream P95 Ms"
+          }
+        },
+        "required": [
+          "requests",
+          "errors",
+          "p50_ms",
+          "p95_ms",
+          "upstream_p50_ms",
+          "upstream_p95_ms",
+          "overhead_p50_ms",
+          "overhead_p95_ms",
+          "provider_slug"
+        ],
+        "title": "ProviderLatency",
+        "type": "object"
+      },
       "ProviderList": {
         "properties": {
           "catalog_available": {
@@ -5408,6 +6563,152 @@
           }
         },
         "title": "ProviderPatch",
+        "type": "object"
+      },
+      "PublishCheck": {
+        "properties": {
+          "deferred": {
+            "description": "eligible by configuration, unavailable right now (transient)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Deferred",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "eligible": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligible",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "rejection reason codes and how many candidates had each",
+            "title": "Reasons",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "ok",
+          "message",
+          "eligible",
+          "deferred",
+          "reasons",
+          "notes"
+        ],
+        "title": "PublishCheck",
+        "type": "object"
+      },
+      "PublishCheckResult": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/PublishCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "ok",
+          "message",
+          "checks"
+        ],
+        "title": "PublishCheckResult",
+        "type": "object"
+      },
+      "PublishIn": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "description": "required: why this version exists",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Comment",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "run the synthetic checks as this project (its credential restrictions)",
+            "title": "Project Id"
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "title": "PublishIn",
+        "type": "object"
+      },
+      "PurgeOut": {
+        "properties": {
+          "purged": {
+            "title": "Purged",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "purged"
+        ],
+        "title": "PurgeOut",
         "type": "object"
       },
       "Reorder": {
@@ -5842,7 +7143,7 @@
           "current_version": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/VersionOut"
+                "$ref": "#/components/schemas/RouteVersionOut"
               },
               {
                 "type": "null"
@@ -5852,6 +7153,16 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "enabled": {
             "title": "Enabled",
@@ -5930,6 +7241,41 @@
           }
         },
         "title": "RouteUpdate",
+        "type": "object"
+      },
+      "RouteVersionOut": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "config": {
+            "additionalProperties": true,
+            "title": "Config",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "config",
+          "comment",
+          "created_at"
+        ],
+        "title": "RouteVersionOut",
         "type": "object"
       },
       "RunCreate": {
@@ -6783,6 +8129,19 @@
                 "type": "null"
               }
             ]
+          },
+          "route_config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dry-run this unpublished route configuration (e.g. a draft) as the route named by `model`; validated like a publish, never stored",
+            "title": "Route Config"
           }
         },
         "required": [
@@ -6947,6 +8306,17 @@
               }
             ]
           },
+          "route_config_override": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Config Override"
+          },
           "snapshot_notes": {
             "anyOf": [
               {
@@ -6980,6 +8350,34 @@
           "model"
         ],
         "title": "SimulateResult",
+        "type": "object"
+      },
+      "SkippedProbeOut": {
+        "properties": {
+          "credential": {
+            "title": "Credential",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "probe": {
+            "title": "Probe",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential",
+          "model",
+          "probe",
+          "reason"
+        ],
+        "title": "SkippedProbeOut",
         "type": "object"
       },
       "TestOut": {
@@ -7060,6 +8458,17 @@
           "attempts_count": {
             "title": "Attempts Count",
             "type": "integer"
+          },
+          "captured_content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapturedContentOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only present when content capture stored content for this trace"
           },
           "client_request_id": {
             "anyOf": [
@@ -7217,6 +8626,18 @@
             ],
             "title": "Output Tokens"
           },
+          "overhead_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gateway overhead (total minus upstream)",
+            "title": "Overhead Ms"
+          },
           "project_id": {
             "anyOf": [
               {
@@ -7323,6 +8744,18 @@
               }
             ],
             "title": "Total Ms"
+          },
+          "upstream_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "time spent in upstream calls",
+            "title": "Upstream Ms"
           }
         },
         "required": [
@@ -7510,6 +8943,18 @@
             ],
             "title": "Output Tokens"
           },
+          "overhead_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "gateway overhead (total minus upstream)",
+            "title": "Overhead Ms"
+          },
           "project_id": {
             "anyOf": [
               {
@@ -7594,6 +9039,18 @@
               }
             ],
             "title": "Total Ms"
+          },
+          "upstream_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "time spent in upstream calls",
+            "title": "Upstream Ms"
           }
         },
         "required": [
@@ -7751,39 +9208,45 @@
         "title": "ValidationError",
         "type": "object"
       },
-      "VersionOut": {
+      "VersionInfo": {
         "properties": {
-          "comment": {
-            "title": "Comment",
+          "git_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "git commit of the build, when known",
+            "title": "Git Sha"
+          },
+          "name": {
+            "title": "Name",
             "type": "string"
           },
-          "config": {
-            "additionalProperties": true,
-            "title": "Config",
-            "type": "object"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
+          "protocols": {
+            "description": "wire protocols served under /v1",
+            "items": {
+              "type": "string"
+            },
+            "title": "Protocols",
+            "type": "array"
           },
           "version": {
+            "description": "semantic version of this build",
             "title": "Version",
-            "type": "integer"
+            "type": "string"
           }
         },
         "required": [
-          "id",
+          "name",
           "version",
-          "config",
-          "comment",
-          "created_at"
+          "git_sha",
+          "protocols"
         ],
-        "title": "VersionOut",
+        "title": "VersionInfo",
         "type": "object"
       }
     }
@@ -7962,6 +9425,101 @@
         ]
       }
     },
+    "/admin/api/audit/export": {
+      "get": {
+        "description": "Audit events in ``[since, until)`` (newest first) as JSON Lines. Audit details are metadata by\nconstruction (``services/audit.py`` refuses secret-looking values).",
+        "operationId": "export_audit_admin_api_audit_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "description": "exact action or prefix ending with '.'",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "exact action or prefix ending with '.'",
+              "title": "Action"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100000,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {}
+            },
+            "description": "JSON Lines, one event per line"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Audit",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
     "/admin/api/backup": {
       "post": {
         "description": "Consistent backup archive (secrets stay encrypted; the master key is not included).",
@@ -8039,6 +9597,28 @@
         "summary": "Import Config",
         "tags": [
           "config"
+        ]
+      }
+    },
+    "/admin/api/content/purge": {
+      "post": {
+        "description": "Delete every captured-content row now (traces keep their metadata). Audited as ``content.purge``.",
+        "operationId": "purge_content_admin_api_content_purge_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Purge Content",
+        "tags": [
+          "settings"
         ]
       }
     },
@@ -10370,6 +11950,59 @@
         ]
       }
     },
+    "/admin/api/models/{model_id}/probe": {
+      "post": {
+        "description": "Check this model's capabilities with tiny live requests (chat, streaming, tools, JSON object, JSON\nschema; vision on request), exactly like ``keyladder live-check --probe``. Call with ``dry_run: true``\nfirst to get the plan; run it with ``consent: true``. Paid targets are refused as in the CLI.",
+        "operationId": "probe_model_admin_api_models__model_id__probe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Probe Model",
+        "tags": [
+          "models"
+        ]
+      }
+    },
     "/admin/api/playground": {
       "post": {
         "description": "Run a chat completion through the real data-plane pipeline as the given project (no virtual key):\nsame permission merge, paid rules, admission and limits as ``/v1/chat/completions``. Playground traffic\ncounts against the project's limits and never draws on the protected reserve (that requires a key\nflag). The trace is tagged ``source=playground``; an audit event records metadata only.",
@@ -11375,6 +13008,205 @@
         ]
       }
     },
+    "/admin/api/routes/{route_id}/draft": {
+      "delete": {
+        "operationId": "discard_draft_admin_api_routes__route_id__draft_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Draft",
+        "tags": [
+          "routes"
+        ]
+      },
+      "put": {
+        "description": "Save (replace) the route's draft. Traffic keeps using the published version; the config version is\nnot bumped. Only structural checks apply here; the response says whether the draft validates.",
+        "operationId": "save_draft_admin_api_routes__route_id__draft_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Draft",
+        "tags": [
+          "routes"
+        ]
+      }
+    },
+    "/admin/api/routes/{route_id}/draft/check": {
+      "post": {
+        "description": "Run the publish validation and synthetic check set on the draft without publishing.",
+        "operationId": "check_draft_admin_api_routes__route_id__draft_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishCheckResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Draft",
+        "tags": [
+          "routes"
+        ]
+      }
+    },
+    "/admin/api/routes/{route_id}/publish": {
+      "post": {
+        "description": "Publish the draft as a new version (it becomes current; the config version is bumped).\n\nRefused with ``409`` when there is no draft or it equals the published config, ``400`` when it does not\nvalidate, and ``422 publish_checks_failed`` (``error.details`` = every check) when no synthetic check\nfinds an eligible candidate.",
+        "operationId": "publish_draft_admin_api_routes__route_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "title": "Route Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Draft",
+        "tags": [
+          "routes"
+        ]
+      }
+    },
     "/admin/api/routes/{route_id}/rollback": {
       "post": {
         "description": "Point the route at an earlier version (no new version is created; history is untouched).",
@@ -11448,7 +13280,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/VersionOut"
+                    "$ref": "#/components/schemas/RouteVersionOut"
                   },
                   "title": "Response List Versions Admin Api Routes  Route Id  Versions Get",
                   "type": "array"
@@ -11923,6 +13755,116 @@
         ]
       }
     },
+    "/admin/api/traces/export": {
+      "get": {
+        "description": "Traces in ``[since, until)`` (newest first) as JSON Lines: the metadata of each trace (routing\ndecision, attempts, usage, timings). Never prompts, responses, captured content or secrets.",
+        "operationId": "export_traces_admin_api_traces_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100000,
+              "maximum": 100000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {}
+            },
+            "description": "JSON Lines, one trace per line"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Traces",
+        "tags": [
+          "traces"
+        ]
+      }
+    },
     "/admin/api/traces/{request_id}": {
       "get": {
         "operationId": "get_trace_admin_api_traces__request_id__get",
@@ -11962,6 +13904,78 @@
         "summary": "Get Trace",
         "tags": [
           "traces"
+        ]
+      }
+    },
+    "/admin/api/usage/latency": {
+      "get": {
+        "description": "Latency percentiles (nearest rank) from the request traces in the window: total latency of successful\nrequests, time spent upstream and the gateway's own overhead, overall and per provider, model and\ndeployment (credential x model, from the individual attempts). Rejected requests count in ``requests``\nand ``errors`` only.",
+        "operationId": "usage_latency_admin_api_usage_latency_get",
+        "parameters": [
+          {
+            "description": "default: 24 hours before `until`",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "default: 24 hours before `until`",
+              "title": "Since"
+            }
+          },
+          {
+            "description": "default: now",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "default: now",
+              "title": "Until"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatencyReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Usage Latency",
+        "tags": [
+          "usage"
         ]
       }
     },
@@ -12269,11 +14283,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Version Version Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/VersionInfo"
                 }
               }
             },

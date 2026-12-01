@@ -571,11 +571,19 @@ class TestConfigAndBackup:
         bad = admin.post("/admin/api/config/import", json={"yaml": "projects: [1, 2"})
         assert bad.status_code == 400
 
-    def test_backup_download(self, admin: Admin) -> None:
+    def test_backup_download(self, admin: Admin, tmp_path: Path) -> None:
         make_credential(admin)
         response = admin.post("/admin/api/backup")
-        assert response.status_code == 200 and response.headers["content-type"] == "application/zip"
-        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "application/octet-stream"
+        assert ".klbak" in response.headers["content-disposition"]
+        assert SECRET.encode() not in response.content and b"manifest.json" not in response.content
+        from keyladder.services.backup import decrypt_archive
+
+        downloaded = tmp_path / "download.klbak"
+        downloaded.write_bytes(response.content)
+        inner = decrypt_archive(downloaded, admin.client.app.state.ctx.master_key)  # type: ignore[attr-defined]
+        with zipfile.ZipFile(io.BytesIO(inner)) as archive:
             manifest = json.loads(archive.read("manifest.json"))
             assert manifest["tables"]["credentials"]["rows"] == 1
             assert SECRET.encode() not in b"".join(archive.read(n) for n in archive.namelist())

@@ -1,0 +1,25 @@
+id: operations.failed-migration
+version: 1
+category: operations
+title: A migration that fails half-way rolls back schema and data; the previous version keeps serving
+description: >-
+  Stops the gateway and runs the migration step with an extra revision that creates a table, deletes
+  every virtual key and then raises. The upgrade must fail as one transaction: the schema stays at the
+  previous revision, the new table does not exist and every key is still there. The gateway then starts
+  on the untouched database and the same key is served (rollback procedure: docs/operations.md).
+tags: [migration, rollback, operations-manual]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+requests:
+  - id: before-upgrade
+    body: {model: auto, messages: [{role: user, content: "before the upgrade"}]}
+    expect: {status: 200, served_by: G1/mock-text}
+  - id: after-failed-upgrade
+    operation: {kind: failed_migration}
+    body: {model: auto, messages: [{role: user, content: "after the failed upgrade"}]}
+    expect: {status: 200, served_by: G1/mock-text, upstream_calls: 1}
+expect:
+  ledger: {states: {settled: 2}}

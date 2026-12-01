@@ -1,9 +1,10 @@
 """Stable error codes and client-facing error envelopes.
 
 Every error that leaves the process is a :class:`GatewayError` rendered either as an OpenAI-style
-envelope (``{"error": {"message", "type", "code", "param", "request_id"}}``) or an Anthropic-style
-envelope (``{"type": "error", "error": {"type", "message"}, "request_id"}``). Messages are written for
-clients: they never contain secrets, stack traces, SQL or raw upstream bodies.
+envelope (``{"error": {"message", "type", "code", "param", "request_id", "retryable"}}``) or an
+Anthropic-style envelope (``{"type": "error", "error": {"type", "message", "retryable"}, "request_id"}``).
+``retryable`` says whether the same request may succeed later without changes (a Keyladder extension).
+Messages are written for clients: they never contain secrets, stack traces, SQL or raw upstream bodies.
 """
 
 from __future__ import annotations
@@ -55,6 +56,9 @@ class ErrorCode(StrEnum):
     catalog_unavailable = "catalog_unavailable"
     # data plane (used by routing / admission)
     model_not_found = "model_not_found"
+    model_not_served = "model_not_served"
+    endpoint_not_allowed = "endpoint_not_allowed"
+    publish_checks_failed = "publish_checks_failed"
     route_disabled = "route_disabled"
     no_eligible_candidates = "no_eligible_candidates"
     capability_unsupported = "capability_unsupported"
@@ -141,6 +145,7 @@ class GatewayError(Exception):
             "code": self.code,
             "param": self.param,
             "request_id": request_id,
+            "retryable": self.retryable,
         }
         if self.details:
             error["details"] = self.details
@@ -149,7 +154,11 @@ class GatewayError(Exception):
     def anthropic_body(self, request_id: str | None) -> dict[str, Any]:
         return {
             "type": "error",
-            "error": {"type": anthropic_type_for(self.http_status), "message": self.message},
+            "error": {
+                "type": anthropic_type_for(self.http_status),
+                "message": self.message,
+                "retryable": self.retryable,
+            },
             "request_id": request_id,
         }
 

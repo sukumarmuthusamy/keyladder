@@ -4,6 +4,7 @@ read-only admission check per candidate (``quota.admission.check_only`` — the 
 
 from __future__ import annotations
 
+import re
 from dataclasses import fields
 from datetime import datetime
 from typing import Any
@@ -16,6 +17,7 @@ from keyladder.protocol.errors import ProtocolError
 from keyladder.protocol.openai_chat import parse_chat_request
 from keyladder.quota import admission
 from keyladder.quota.admission import AdmissionRequest
+from keyladder.routing.config import ROUTE_NAME_PATTERN, RouteConfig, parse_route_config
 from keyladder.routing.health import DEFAULT_POLICY, HealthPolicy
 from keyladder.routing.requirements import Requirements, derive_requirements
 from keyladder.security.virtual_keys import KeyCheck
@@ -29,7 +31,8 @@ from keyladder.services.inference_runtime import (
     overrides_dict,
     prepare_routing,
 )
-from keyladder.services.snapshot import build_snapshot
+from keyladder.services.route_config import RouteConfigError, validate_route_config
+from keyladder.services.snapshot import build_snapshot, with_route_override
 from keyladder.services.traces import plan_to_dict, requirements_to_dict
 
 _REQ_FIELDS = {f.name for f in fields(Requirements)}
@@ -65,6 +68,8 @@ async def principal_for(
             allowed_models=frozenset(key.allowed_models) if key.allowed_models is not None else None,
             may_use_reserve=bool(project.may_use_reserve and key.may_use_reserve),
             default_route=project.default_route,
+            allowed_endpoints=frozenset(key.allowed_endpoints) if key.allowed_endpoints is not None else None,
+            max_cost_micro_usd=key.max_cost_micro_usd,
         )
     if project_id:
         project = await db.get(Project, project_id)
@@ -85,6 +90,17 @@ async def principal_for(
             default_route=project.default_route,
         )
     raise invalid("key_id or project_id is required", param="key_id")
+
+
+def parse_override(model: str, route_config: dict[str, Any]) -> RouteConfig:
+    """Validate a ``route_config`` override: ``model`` must name a route (an existing one, a preset or a new
+    name), and the config must pass the same validation as a publish."""
+    if model == "default" or not re.fullmatch(ROUTE_NAME_PATTERN, model):
+        raise invalid("route_config needs model to name a route (not 'default')", param="model")
+    try:
+        return parse_route_config(validate_route_config(route_config))
+    except RouteConfigError as exc:
+        raise invalid(f"invalid route config: {exc}", param="route_config") from exc
 
 
 def requirements_from(model: str, body: dict[str, Any] | None, flags: dict[str, Any] | None) -> Requirements:
@@ -115,7 +131,9 @@ async def simulate(
     overrides: dict[str, Any] | None,
     request_id: str,
     health_policy: HealthPolicy = DEFAULT_POLICY,
+    route_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    override = parse_override(model, route_config) if route_config is not None else None
     async with maker() as db:
         try:
             principal = await principal_for(db, key_id=key_id, project_id=project_id, now=now)
@@ -142,6 +160,12 @@ async def simulate(
                 "explanation": ["refused before routing: kill_switch_active"],
             }
         bundle = await build_snapshot(db, now)
+    notes = list(bundle.notes)
+    if override is not None:
+        if model in bundle.disabled_routes:
+            notes.append(f"route {model} is disabled; the dry run simulates the draft as if enabled")
+        bundle = with_route_override(bundle, model, override)
+        notes.append(f"route_config override: simulating an unpublished configuration for route {model}")
     reqs = requirements_from(model, body, flags)
     headers = {
         f"x-keyladder-{k.replace('_', '-')}": str(v) for k, v in (overrides or {}).items() if v is not None
@@ -162,8 +186,10 @@ async def simulate(
         },
         "requirements": requirements_to_dict(reqs),
         "overrides": overrides_dict(ov),
-        "snapshot_notes": list(bundle.notes),
+        "snapshot_notes": notes,
     }
+    if override is not None:
+        out["route_config_override"] = True
     try:
         prepared = prepare_routing(
             principal=principal,

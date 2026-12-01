@@ -107,6 +107,7 @@ class TestMiddleware:
             "code": "internal_error",
             "param": None,
             "request_id": response.headers["x-request-id"],
+            "retryable": False,
         }
         assert "hunter2" not in response.text and "Traceback" not in response.text
 
@@ -155,13 +156,15 @@ class TestErrors:
             "code": "rate_limited",
             "param": "model",
             "request_id": "req_1",
+            "retryable": True,
         }
         anthropic = error.anthropic_body("req_1")
         assert anthropic == {
             "type": "error",
-            "error": {"type": "rate_limit_error", "message": "slow down"},
+            "error": {"type": "rate_limit_error", "message": "slow down", "retryable": True},
             "request_id": "req_1",
         }
+        assert GatewayError("x_y", "m", 400).openai_body(None)["error"]["retryable"] is False
         assert error.headers() == {"retry-after": "2"}
         assert GatewayError("x_y", "m", 503).anthropic_body(None)["error"]["type"] == "overloaded_error"
         assert GatewayError("x_y", "m", 502).openai_body(None)["error"]["type"] == "api_error"

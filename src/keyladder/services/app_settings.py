@@ -52,7 +52,15 @@ SETTINGS: dict[str, SettingDef] = {
         False, _bool, "Master switch for paid upstream usage (each credential must also opt in)."
     ),
     "kill_switch": SettingDef(False, _bool, "Refuse all data-plane traffic immediately."),
-    "content_capture": SettingDef(False, _bool, "Store prompts/responses in traces (off by default)."),
+    "content_capture": SettingDef(
+        False,
+        _bool,
+        "Store the request messages and response text of each chat/messages trace, scrubbed of known "
+        "secrets, for content_capture_retention_hours (off by default; prompts may contain personal data).",
+    ),
+    "content_capture_retention_hours": SettingDef(
+        24, _days(1, 168), "Hours to keep captured content before the reconciler deletes it (1-168)."
+    ),
     "trace_retention_days": SettingDef(14, _days(1, 3650), "Days to keep request traces."),
     "audit_retention_days": SettingDef(90, _days(1, 3650), "Days to keep audit events."),
     "unknown_capability_policy": SettingDef(

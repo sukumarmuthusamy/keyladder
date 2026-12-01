@@ -124,3 +124,26 @@ async def test_reproducibility_comparison_flags_a_difference() -> None:
     b.results[0].route_fingerprint = "different"
     rep = compare_reproducibility(a, b)
     assert rep["rate"] == 0.0 and rep["mismatches"][0]["scenario"] == "test.ladder"
+
+
+async def test_operation_checks_are_recorded_and_can_fail() -> None:
+    """The operations steps add their own checks; a wrong expectation after the step is still caught."""
+    for kind, expected in (
+        ("backup_restore", {"backup_encrypted", "restored_rows"}),
+        ("restart_without_master_key", {"startup_refused", "data_untouched"}),
+        ("failed_migration", {"upgrade_failed", "revision_unchanged", "rolled_back"}),
+    ):
+        data = scenario(category="operations", expect={})
+        data["requests"].append(
+            {
+                "id": "after",
+                "operation": {"kind": kind},
+                "body": {"model": "auto", "messages": [{"role": "user", "content": "again"}]},
+                "expect": {"status": 418},  # wrong on purpose: the request is served (200)
+            }
+        )
+        res = await run_scenario(loaded(data))
+        ops = {c.id.rsplit(".", 1)[-1]: c for c in res.checks if c.id.startswith("operation.after.")}
+        assert set(ops) == expected, kind
+        assert all(c.passed for c in ops.values()), [(c.id, c.reason) for c in ops.values()]
+        assert res.verdict == "fail" and {c.id for c in res.failed_checks} == {"after.status"}, kind

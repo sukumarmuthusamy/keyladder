@@ -112,6 +112,33 @@ class KeyPrincipal:
     default_route: str | None
     #: when the key was last marked used (traces touch it at most once a minute).
     last_used_at: datetime | None = None
+    #: ``/v1`` endpoints this key may call (chat, messages, embeddings, models); ``None`` = all.
+    allowed_endpoints: frozenset[str] | None = None
+    #: the key's per-request cost ceiling (micro-USD); ``None`` = none.
+    max_cost_micro_usd: int | None = None
+
+
+#: endpoint names a key's ``allowed_endpoints`` may list, and the paths they stand for.
+KEY_ENDPOINTS: dict[str, str] = {
+    "chat": "/v1/chat/completions",
+    "messages": "/v1/messages",
+    "embeddings": "/v1/embeddings",
+    "models": "/v1/models",
+}
+
+
+def check_endpoint(principal: KeyPrincipal, endpoint: str) -> None:
+    """Refuse a key scoped to other endpoints (fresh-eyes review m6). Raised after authentication, before
+    anything else, so a scoped key learns nothing about routing."""
+    allowed = principal.allowed_endpoints
+    if allowed is None or endpoint in allowed:
+        return
+    listed = ", ".join(sorted(allowed)) or "none"
+    raise GatewayError(
+        ErrorCode.endpoint_not_allowed,
+        f"this key may not call {KEY_ENDPOINTS.get(endpoint, endpoint)} (allowed endpoints: {listed})",
+        403,
+    )
 
 
 def merge_allowed(project: list[Any] | None, key: list[Any] | None) -> frozenset[str] | None:
@@ -189,6 +216,10 @@ async def authenticate(
         may_use_reserve=bool(project.may_use_reserve and key.may_use_reserve),
         default_route=project.default_route,
         last_used_at=key.last_used_at,
+        allowed_endpoints=frozenset(str(e) for e in key.allowed_endpoints)
+        if key.allowed_endpoints is not None
+        else None,
+        max_cost_micro_usd=key.max_cost_micro_usd,
     )
     if not keep_open:  # keep_open: the caller continues the same read transaction (one connection)
         await db.rollback()
@@ -296,6 +327,7 @@ def prepare_routing(
         allowed_models=principal.allowed_models,
         may_use_reserve=principal.may_use_reserve,
         overrides=overrides,
+        max_cost_micro_usd=principal.max_cost_micro_usd,
     )
     p = plan(reqs, model, bundle.snapshot, ctx, now, seed_for(request_id), health_policy=health_policy)
     info = bundle.routes.get(model) if p.resolution == "alias" else None

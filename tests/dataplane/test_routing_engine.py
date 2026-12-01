@@ -533,7 +533,7 @@ def test_explanation_complete_and_stable() -> None:
 
 
 def test_route_config_schema_and_presets() -> None:
-    assert set(builtin_routes()) == {"auto", "free", "fast", "cheap", "reliable"}
+    assert set(builtin_routes()) == {"auto", "free", "fast", "cheap", "reliable", "reasoning", "exact"}
     cfg = parse_route_config(
         {
             "version": 1,

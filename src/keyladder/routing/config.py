@@ -6,8 +6,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from keyladder.catalog.capabilities import Capability
+
 Strategy = Literal["priority", "round_robin", "weighted", "latency", "cost", "reliability"]
 MAX_ATTEMPTS_HARD_CAP = 10
+#: What a route (alias) name may look like; also what ``model`` must look like for a draft dry run.
+ROUTE_NAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+#: Upper bound for ``max_cost_micro_usd`` ceilings (1,000 USD per request).
+MAX_COST_CEILING_MICRO_USD = 1_000_000_000
 
 
 class _Strict(BaseModel):
@@ -30,6 +36,9 @@ class RouteFilters(_Strict):
     min_quality_tier: int | None = Field(default=None, ge=1, le=5)
     providers_allow: tuple[str, ...] | None = None
     providers_deny: tuple[str, ...] = ()
+    #: capabilities every candidate must have, whatever the request asks for (``exact`` and ``reasoning``
+    #: presets). Checked like request-derived capabilities, so the route's unknown-capability policy applies.
+    require_capabilities: tuple[Capability, ...] = ()
 
 
 class RouteConfig(_Strict):
@@ -49,6 +58,9 @@ class RouteConfig(_Strict):
     #: allow fallback after a read timeout (the upstream may have processed and billed the request).
     retry_uncertain: bool = False
     stream_first_byte_timeout_ms: int | None = Field(default=30_000, ge=100, le=600_000)
+    #: per-request cost ceiling: a candidate whose estimated maximum cost (micro-USD) is above it is
+    #: rejected with ``cost_ceiling_exceeded``. ``None`` = no ceiling. A key may set a lower one.
+    max_cost_micro_usd: int | None = Field(default=None, ge=0, le=MAX_COST_CEILING_MICRO_USD)
 
     @model_validator(mode="after")
     def _weights_only_for_weighted(self) -> RouteConfig:
@@ -75,6 +87,20 @@ def builtin_routes() -> dict[str, RouteConfig]:
         "fast": RouteConfig(description="Lowest observed latency first.", strategy="latency"),
         "cheap": RouteConfig(description="Lowest estimated maximum cost first.", strategy="cost"),
         "reliable": RouteConfig(description="Highest observed success rate first.", strategy="reliability"),
+        "reasoning": RouteConfig(
+            description="Only deployments with the reasoning capability, by credential priority.",
+            strategy="priority",
+            filters=RouteFilters(require_capabilities=(Capability.REASONING,)),
+        ),
+        "exact": RouteConfig(
+            description=(
+                "Strict structured output: only deployments with documented json_schema support, by "
+                "credential priority; never falls back to a model without it."
+            ),
+            strategy="priority",
+            filters=RouteFilters(require_capabilities=(Capability.JSON_SCHEMA,)),
+            unknown_capability="reject",
+        ),
     }
 
 

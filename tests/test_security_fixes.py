@@ -535,23 +535,29 @@ async def test_f8_data_dir_and_db_private(tmp_path, clock: FakeClock) -> None:  
 SECRET_B = "sk-proj-BACKUPSECRET-0123456789abcdef"
 
 
-def _rewrite_archive(src, dst, mutate, *, master=None):  # type: ignore[no-untyped-def]
-    """Copy a backup, letting ``mutate(tables)`` change rows; recompute digests (and re-seal if
-    ``master`` is given, which simulates an attacker who *has* the master key)."""
+def _rewrite_archive(src, dst, mutate, *, master, attacker_has_key=False):  # type: ignore[no-untyped-def]
+    """Copy a backup, letting ``mutate(tables)`` change rows; recompute digests.
+
+    ``attacker_has_key=True`` re-seals the manifest and re-encrypts the envelope (an attacker who *has* the
+    master key). Otherwise the result is what an attacker without the key can produce: a plain format v2
+    zip (the legacy format restore still reads) with recomputed checksums and the old, now invalid, MAC.
+    ``master`` is only used by the test to read the source archive."""
     import hashlib
+    import io
     import json
     import zipfile
 
-    from keyladder.services.backup import seal_manifest
+    from keyladder.services.backup import decrypt_archive, encrypt_archive, seal_manifest
 
-    with zipfile.ZipFile(src) as archive:
+    with zipfile.ZipFile(io.BytesIO(decrypt_archive(src, master))) as archive:
         manifest = json.loads(archive.read("manifest.json"))
         tables = {
             name: [json.loads(line) for line in archive.read(f"tables/{name}.jsonl").splitlines()]
             for name in manifest["tables"]
         }
     mutate(tables)
-    with zipfile.ZipFile(dst, "w") as out:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as out:
         for name, rows in tables.items():
             blob = b"".join(
                 json.dumps(r, separators=(",", ":"), sort_keys=True).encode() + b"\n" for r in rows
@@ -559,9 +565,15 @@ def _rewrite_archive(src, dst, mutate, *, master=None):  # type: ignore[no-untyp
             manifest["tables"][name]["rows"] = len(rows)
             manifest["tables"][name]["sha256"] = hashlib.sha256(blob).hexdigest()
             out.writestr(f"tables/{name}.jsonl", blob)
-        if master is not None:
+        if attacker_has_key:
             manifest = seal_manifest(manifest, master)
+        else:
+            manifest["format_version"] = 2
         out.writestr("manifest.json", json.dumps(manifest))
+    if attacker_has_key:
+        encrypt_archive(buffer.getvalue(), dst, master)
+    else:
+        dst.write_bytes(buffer.getvalue())
 
 
 async def _source(tmp_path, data_dir, clock):  # type: ignore[no-untyped-def]
@@ -607,7 +619,7 @@ class TestF5BackupAuthentication:
             tables["owners"].append(owner)
 
         tampered = tmp_path / "t.zip"
-        _rewrite_archive(archive, tampered, plant)  # digests recomputed, no valid MAC
+        _rewrite_archive(archive, tampered, plant, master=rt.master_key)  # digests recomputed, no valid MAC
         with pytest.raises(BackupError, match="authentication failed"):
             read_backup(tampered, rt.master_key)
 
@@ -619,8 +631,13 @@ class TestF5BackupAuthentication:
 
         rt, archive = await _source(tmp_path, data_dir, clock)
         await rt.close()
+        import io
+
+        from keyladder.services.backup import decrypt_archive
+
         old = tmp_path / "v1.zip"
-        with zipfile.ZipFile(archive) as src, zipfile.ZipFile(old, "w") as dst:
+        inner = io.BytesIO(decrypt_archive(archive, rt.master_key))
+        with zipfile.ZipFile(inner) as src, zipfile.ZipFile(old, "w") as dst:
             for name in src.namelist():
                 data = src.read(name)
                 if name == "manifest.json":
@@ -663,7 +680,7 @@ class TestF5BackupAuthentication:
             tables["owners"].append(dict(tables["owners"][0], id="01EVIL0000000000000000000A", username="x"))
 
         resealed = tmp_path / "r.zip"
-        _rewrite_archive(archive, resealed, plant, master=rt.master_key)
+        _rewrite_archive(archive, resealed, plant, master=rt.master_key, attacker_has_key=True)
         target = create_engine(f"sqlite+aiosqlite:///{tmp_path / 'r.db'}")
         try:
             with pytest.raises(BackupError, match="owner accounts"):
@@ -702,7 +719,7 @@ class TestF6AtomicRestore:
             tables["credentials"].append(dict(tables["credentials"][0]))
 
         broken = tmp_path / "broken.zip"
-        _rewrite_archive(archive, broken, duplicate_pk, master=rt.master_key)
+        _rewrite_archive(archive, broken, duplicate_pk, master=rt.master_key, attacker_has_key=True)
         target = create_engine(make_settings_for(data_dir).resolved_database_url)
         pre_restore = tmp_path / "pre"
         try:
@@ -715,7 +732,7 @@ class TestF6AtomicRestore:
                 projects = (await db.execute(select(Project.slug))).scalars().all()
                 creds = (await db.execute(select(func.count()).select_from(Credential))).scalar_one()
             assert projects == ["keep-me"] and creds == 1
-            assert list(pre_restore.glob("pre-restore-*.zip"))
+            assert list(pre_restore.glob("pre-restore-*.klbak"))
         finally:
             await target.dispose()
 
@@ -734,6 +751,7 @@ class TestF6AtomicRestore:
             broken,
             lambda t: t["credentials"].append(dict(t["credentials"][0])),
             master=rt.master_key,
+            attacker_has_key=True,
         )
         monkeypatch.setenv("KEYLADDER_DATA_DIR", str(data_dir))
         result = CliRunner().invoke(cli_app, ["restore", str(broken), "--force"])

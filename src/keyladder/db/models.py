@@ -293,6 +293,12 @@ class Route(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
+    #: unpublished work in progress (never routed; see ADR 0010). Saving it does not bump the config version.
+    draft_config: Mapped[dict[str, Any] | None] = mapped_column(comment="NULL = no draft")
+    draft_comment: Mapped[str | None] = mapped_column(Text)
+    draft_updated_at: Mapped[datetime | None]
+    #: the published version the draft was started from (shows a stale draft after a rollback or apply)
+    draft_base_version: Mapped[int | None] = mapped_column(Integer)
 
 
 class RouteVersion(Base):
@@ -326,6 +332,12 @@ class VirtualKey(Base):
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     allowed_routes: Mapped[list[Any] | None] = mapped_column(comment="NULL = inherit project")
     allowed_models: Mapped[list[Any] | None] = mapped_column(comment="NULL = no extra restriction")
+    allowed_endpoints: Mapped[list[Any] | None] = mapped_column(
+        comment="chat, messages, embeddings, models; NULL = all"
+    )
+    max_cost_micro_usd: Mapped[int | None] = mapped_column(
+        BigInteger, comment="per-request cost ceiling; NULL = none"
+    )
     may_use_reserve: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     expires_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
@@ -467,6 +479,10 @@ class RequestTrace(Base):
     attempts_count: Mapped[int] = mapped_column(Integer, default=0)
     first_byte_ms: Mapped[int | None] = mapped_column(Integer)
     total_ms: Mapped[int | None] = mapped_column(Integer)
+    #: time spent in upstream calls (sum of the dispatched attempts' ``latency_ms``); NULL if none dispatched
+    upstream_ms: Mapped[int | None] = mapped_column(Integer)
+    #: gateway overhead: ``total_ms - upstream_ms`` (all of ``total_ms`` when nothing was dispatched)
+    overhead_ms: Mapped[int | None] = mapped_column(Integer)
     input_tokens: Mapped[int | None] = mapped_column(BigInteger)
     output_tokens: Mapped[int | None] = mapped_column(BigInteger)
     cost_micro: Mapped[int | None] = mapped_column(BigInteger)
@@ -489,11 +505,29 @@ class RequestAttempt(Base):
     outcome: Mapped[str] = mapped_column(String(32))
     error_class: Mapped[str | None] = mapped_column(String(64))
     http_status: Mapped[int | None] = mapped_column(Integer)
+    #: upstream time of this attempt (dispatch to response or failure)
     latency_ms: Mapped[int | None] = mapped_column(Integer)
+    #: gateway time spent on this attempt before dispatch (admission, egress check, decrypt, request build)
+    overhead_ms: Mapped[int | None] = mapped_column(Integer)
     retry_after_s: Mapped[float | None] = mapped_column(Float)
     committed_stream: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     input_tokens: Mapped[int | None] = mapped_column(BigInteger)
     output_tokens: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class TraceContent(Base):
+    """Opt-in captured content for one trace (``content_capture``): the request messages and the response
+    text, scrubbed of known secrets before storage, with a short expiry of its own (``expires_at``, default
+    24 h). Never part of backups, exports or the config export. Deleted with its trace."""
+
+    __tablename__ = "trace_contents"
+
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime] = mapped_column(index=True)
+    request_messages: Mapped[list[Any] | None]
+    response_text: Mapped[str | None] = mapped_column(Text)
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class DeploymentHealth(Base):

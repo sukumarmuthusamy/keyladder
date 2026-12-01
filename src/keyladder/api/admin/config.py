@@ -15,7 +15,7 @@ from keyladder.api.deps import DB, Ctx, Principal
 from keyladder.db.tx import write_tx
 from keyladder.errors import invalid
 from keyladder.services.audit import record_audit
-from keyladder.services.backup import create_backup
+from keyladder.services.backup import create_backup, default_backup_name
 from keyladder.services.config_io import (
     ApplyResult,
     apply_document,
@@ -112,9 +112,10 @@ async def import_config(body: ImportRequest, ctx: Ctx, db: DB, owner: Principal)
 @router.post("/backup", tags=["backup"], response_class=FileResponse)
 async def download_backup(ctx: Ctx, db: DB, owner: Principal) -> FileResponse:
     """Consistent backup archive (secrets stay encrypted; the master key is not included)."""
+    # The file is the encrypted ``.klbak`` envelope; restoring it needs the same master key.
     tmpdir = Path(tempfile.mkdtemp(prefix="keyladder-backup-"))
     stamp = ctx.clock.now().strftime("%Y%m%dT%H%M%SZ")
-    path = tmpdir / f"keyladder-backup-{stamp}.zip"
+    path = tmpdir / default_backup_name(stamp)
     info = await create_backup(ctx.engine, ctx.sessionmaker, path, clock=ctx.clock, master=ctx.master_key)
     async with write_tx(db):
         await record_audit(
@@ -132,5 +133,5 @@ async def download_backup(ctx: Ctx, db: DB, owner: Principal) -> FileResponse:
         tmpdir.rmdir()
 
     return FileResponse(
-        path, media_type="application/zip", filename=path.name, background=BackgroundTask(_cleanup)
+        path, media_type="application/octet-stream", filename=path.name, background=BackgroundTask(_cleanup)
     )

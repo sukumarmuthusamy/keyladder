@@ -150,7 +150,8 @@ def create_app(
     import_env_credentials: bool | None = None,
 ) -> FastAPI:
     """``upstream_client``: HTTP client the provider adapters use (tests inject a transport to the mock
-    upstream). ``demo``: demo mode (default: ``KEYLADDER_DEMO``); see ``keyladder.services.demo``.
+    upstream). ``demo``: demo mode (default: ``settings.demo``, i.e. ``KEYLADDER_DEMO`` from the environment
+    or ``.env``); see ``keyladder.services.demo``.
     ``import_env_credentials``: import ``KEYLADDER_CREDENTIAL__*`` at startup (default:
     ``KEYLADDER_CREDENTIAL_IMPORT``); throwaway apps (eval lab, benchmark) pass False."""
     settings = settings or Settings()
@@ -205,7 +206,7 @@ def create_app(
     app.state.background_tasks = list(background_tasks or [])
     app.state.credential_tester = credential_tester
     inference_setup.configure_app(
-        app, settings, upstream_client=upstream_client, demo=inference_setup.demo_requested(demo)
+        app, settings, upstream_client=upstream_client, demo=inference_setup.demo_requested(demo, settings)
     )
 
     install_exception_handlers(app)

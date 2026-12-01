@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -111,6 +112,15 @@ class Settings(BaseSettings):
         description="Let KEYLADDER_CREDENTIAL__* variables overwrite an existing credential's secret.",
     )
     setup_token_ttl_minutes: int = Field(default=24 * 60, ge=5)
+    demo: bool = Field(
+        default=False,
+        description="Demo mode: mock providers with fake credentials, no API key needed (same as "
+        "`keyladder serve --demo`). Never use it with real credentials.",
+    )
+    build_sha: str | None = Field(
+        default=None,
+        description="Git commit the build was made from (set by the Docker build); shown by /version.",
+    )
     upstream_proxy: str | None = Field(
         default=None,
         description="Explicit HTTP(S) proxy for calls to providers, e.g. http://proxy.example:3128. System "
@@ -120,6 +130,16 @@ class Settings(BaseSettings):
         default=None,
         description="Extra CA bundle (PEM) to trust for provider calls, e.g. a TLS-inspecting proxy's CA.",
     )
+
+    @field_validator("build_sha", mode="before")
+    @classmethod
+    def _sha(cls, value: object) -> object:
+        # Only a hex commit id is ever echoed by the unauthenticated /version endpoint; anything else
+        # (e.g. a `git describe` string) is ignored rather than failing the start.
+        if isinstance(value, str):
+            value = value.strip().lower()
+            return value if re.fullmatch(r"[0-9a-f]{7,40}", value) else None
+        return value
 
     @field_validator("upstream_proxy", "upstream_ca_bundle", mode="before")
     @classmethod

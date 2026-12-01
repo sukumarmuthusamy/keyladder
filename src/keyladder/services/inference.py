@@ -30,7 +30,7 @@ import math
 import time
 from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 import anyio
@@ -82,11 +82,14 @@ from keyladder.routing.requirements import Requirements, derive_requirements, em
 from keyladder.security.crypto import EncryptedSecret, SecretDecryptError, decrypt_secret
 from keyladder.services import app_settings, health_store
 from keyladder.services import credentials as creds
+from keyladder.services.content_capture import DEFAULT_RETENTION_HOURS, ContentCapture
 from keyladder.services.inference_runtime import (
     GatewayRuntime,
     KeyPrincipal,
     authenticate,
     build_overrides,
+    check_endpoint,
+    extract_token,
     overrides_dict,
     prepare_routing,
 )
@@ -125,6 +128,8 @@ def plan_error(p: RoutePlan, now: datetime) -> GatewayError:
     code = p.error.code
     if code == "model_not_found":
         return GatewayError(ErrorCode.model_not_found, p.error.message, 404, param="model")
+    if code == "model_not_served":
+        return GatewayError(ErrorCode.model_not_served, p.error.message, 404, param="model")
     if code == "route_not_allowed_for_key":
         return GatewayError("route_not_allowed_for_key", p.error.message, 403, param="model")
     if code == "kill_switch":
@@ -177,6 +182,8 @@ class Attempt:
     ledger_done: bool = False
     dispatched: bool = False
     t0: float = 0.0
+    #: monotonic time the gateway started preparing this attempt (admission); ``t0 - t_prep`` is overhead.
+    t_prep: float = 0.0
     #: claim token of the half-open probe this attempt holds (``None`` = not a probe).
     probe_claimed_at: datetime | None = None
 
@@ -269,6 +276,7 @@ class Executor:
             c = self._pop_next()
             if c is None:
                 return None
+            t_prep = time.monotonic()
             d = c.deployment
             provider_slug = d.provider_slug
             provider = self.bundle_providers.get(provider_slug)
@@ -368,7 +376,7 @@ class Executor:
                     await health_store.release_probe_slot(self.maker, d, self.now(), claimed_at=probe_token)
                 continue
             self.rec.add_secret(secret)
-            att = Attempt(c, provider, result, record, secret, probe_claimed_at=probe_token)
+            att = Attempt(c, provider, result, record, secret, probe_claimed_at=probe_token, t_prep=t_prep)
             if base_request is not None:
                 att.areq = self._adapter_request(att, base_request)
             return att
@@ -475,6 +483,8 @@ class Executor:
             return False
         att.dispatched = True
         att.t0 = time.monotonic()
+        if att.t_prep:
+            att.record.overhead_ms = max(0, int((att.t0 - att.t_prep) * 1000))
         self.dispatches += 1
         return True
 
@@ -765,6 +775,10 @@ class Executor:
         r.outcome = "cancelled"
         r.error_class = ErrorClass.CANCELLED.value
         r.ended_at = self.now()
+        if att.t0 and r.latency_ms is None:
+            # Dispatched: the time until the client went away was spent upstream, not in the gateway
+            # (without it the trace's overhead_ms would be the whole request).
+            r.latency_ms = int((time.monotonic() - att.t0) * 1000)
         if att.ledger_done:
             return
         if usage is not None:
@@ -824,7 +838,9 @@ class Executor:
                     details=details,
                 )
         if self.deadline_hit and not self.denials and not self.failures:
-            return GatewayError("deadline_exceeded", "the request deadline expired", 504, details=details)
+            return GatewayError(
+                "deadline_exceeded", "the request deadline expired", 504, retryable=True, details=details
+            )
         if self.denials and not self.failures:
             resets = [den.all_reset_at for _, den in self.denials]
             known = [r for r in resets if r is not None]
@@ -850,7 +866,9 @@ class Executor:
                 details=details,
             )
         if self.deadline_hit:
-            return GatewayError("deadline_exceeded", "the request deadline expired", 504, details=details)
+            return GatewayError(
+                "deadline_exceeded", "the request deadline expired", 504, retryable=True, details=details
+            )
         if not self.failures and not self.denials:
             return GatewayError(
                 "all_candidates_failed",
@@ -874,6 +892,9 @@ class Executor:
 
 def _response_headers(ex: Executor, att: Attempt | None, route_label: str) -> dict[str, str]:
     headers = {"x-keyladder-route": route_label, "x-keyladder-attempts": str(ex.dispatches)}
+    version = route_version_header(ex.plan, ex.rec.route_version)
+    if version is not None:
+        headers["x-keyladder-route-version"] = version
     if att is not None:
         d = att.candidate.deployment
         headers["x-keyladder-provider"] = d.provider_slug
@@ -887,6 +908,14 @@ def _response_headers(ex: Executor, att: Attempt | None, route_label: str) -> di
             value = ", ".join(a.encode("ascii", "replace").decode() for a in adjustments)
             headers["x-keyladder-adjustments"] = value[:1000]
     return headers
+
+
+def route_version_header(p: RoutePlan, version: int | None) -> str | None:
+    """``x-keyladder-route-version``: the owner route's published version, ``builtin`` for a preset, and
+    nothing for a concrete model pin (fresh-eyes review n4)."""
+    if p.resolution != "alias":
+        return None
+    return str(version) if version is not None else "builtin"
 
 
 def _route_label(p: RoutePlan) -> str:
@@ -1095,6 +1124,13 @@ class InferenceService:
             )
             bundle = await self.runtime.snapshots.get(db, now, master=self.ctx.master_key)
             await db.rollback()
+        if principal.allowed_endpoints is not None:
+            rec.project_id, rec.key_id = principal.project_id, principal.key_id
+            check_endpoint(principal, endpoint)
+        # The caller's virtual key is scrubbed from anything stored for this request (error text, content).
+        token = extract_token(request, allow_x_api_key=endpoint == "messages")
+        if token:
+            rec.add_secret(token)
         raw = await request.body()
         try:
             body = json.loads(raw) if raw else None
@@ -1140,8 +1176,12 @@ class InferenceService:
                 # one for live deployment health
                 bundle = await self.runtime.snapshots.get(db, now, master=self.ctx.master_key)
         self._retention = int(bundle.settings.get("trace_retention_days", 14))
+        check_endpoint(principal, endpoint)
         if bool(bundle.settings.get("kill_switch")):
             raise GatewayError(ErrorCode.kill_switch_active, "the gateway kill switch is engaged", 503)
+        if endpoint != "embeddings" and bool(bundle.settings.get("content_capture")):
+            rec.capture = self._content_capture(bundle)
+            rec.capture.set_request(body)
         if isinstance(body, dict) and isinstance(body.get("model"), str):
             rec.requested_model = body["model"][:256]
         if endpoint == "embeddings":
@@ -1200,6 +1240,27 @@ class InferenceService:
             return await self._stream(ex, req, endpoint, rec)
         return await self._non_stream(ex, req, endpoint, rec)
 
+    def _content_capture(self, bundle: SnapshotBundle) -> ContentCapture:
+        """Opt-in capture: scrubs every stored credential secret (decrypted in memory only) besides the
+        secrets the trace collects (the caller's virtual key, the credentials used)."""
+        hours = int(bundle.settings.get("content_capture_retention_hours", DEFAULT_RETENTION_HOURS))
+        known: list[str] = []
+        materials = bundle.config.secrets if bundle.config is not None else {}
+        for m in materials.values():
+            try:
+                known.append(
+                    decrypt_secret(
+                        self.ctx.master_key,
+                        EncryptedSecret(m.ciphertext, m.nonce, m.wrapped_dek, m.dek_nonce, m.kek_id),
+                        credential_id=m.credential_id,
+                        provider_slug=m.provider_slug,
+                        version=m.secret_version,
+                    )
+                )
+            except SecretDecryptError:
+                continue
+        return ContentCapture(secrets=known, ttl=timedelta(hours=hours))
+
     async def _bump_round_robin(self, p: RoutePlan, bundle: SnapshotBundle) -> None:
         if p.strategy != "round_robin" or p.route_name is None:
             return
@@ -1252,6 +1313,8 @@ class InferenceService:
             completion = result.response
             if not completion.model:
                 completion = completion.model_copy(update={"model": att.candidate.deployment.model.model_id})
+            if rec.capture is not None:
+                rec.capture.add_completion(completion)
             headers = _response_headers(ex, att, _route_label(ex.plan))
             if endpoint == "messages":
                 try:
@@ -1392,6 +1455,8 @@ class InferenceService:
         def encode(chunk: ChatCompletionChunk) -> bytes:
             state["chars"] += _output_chars(chunk)
             last["chunk"] = chunk
+            if rec.capture is not None:
+                rec.capture.add_chunk(chunk)
             chunk = scrubber.chunk(chunk)
             return encode_scrubbed(chunk)
 

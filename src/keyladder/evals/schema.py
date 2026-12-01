@@ -363,6 +363,12 @@ class RequestExpect(_S):
     tool_ids_preserved: bool | None = None
 
 
+class OperationSpec(_S):
+    """An operations step run before the request is sent (see ``keyladder.evals.operations``)."""
+
+    kind: Literal["backup_restore", "restart_without_master_key", "failed_migration"]
+
+
 class RequestSpec(_S):
     id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_.-]{1,64}$")]
     key: str = "app"
@@ -374,6 +380,9 @@ class RequestSpec(_S):
     concurrency: int = Field(default=1, ge=1, le=MAX_CONCURRENCY)
     #: dry run through the routing simulator (fixed seed): no upstream call, no ledger write.
     simulate: bool = False
+    #: an operations step (backup/restore, restart without the master key, failed migration) that runs
+    #: before this request; only scenarios in the ``operations`` category may use it.
+    operation: OperationSpec | None = None
     #: advance the gateway's fake clock by this many seconds before sending.
     advance_clock_s: float = Field(default=0, ge=0, le=86_400 * 40)
     #: continue the conversation of an earlier request: its messages, the assistant turn it returned and
@@ -468,6 +477,8 @@ class Scenario(_S):
                 raise ValueError(f"request {r.id!r} continues unknown or later request {r.continue_from!r}")
             if r.simulate and r.concurrency != 1:
                 raise ValueError(f"request {r.id!r}: a dry run cannot be concurrent")
+            if r.operation is not None and self.category != "operations":
+                raise ValueError(f"request {r.id!r}: operation steps belong to the operations category")
             e = r.expect
             for ref in [*(e.route or []), *([e.served_by] if e.served_by else [])]:
                 dep(ref, f"request {r.id!r}")
@@ -517,6 +528,7 @@ __all__ = [
     "Gate",
     "GatewaySpec",
     "ModelSpec",
+    "OperationSpec",
     "PolicyVariant",
     "RequestExpect",
     "RequestSpec",

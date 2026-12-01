@@ -3,8 +3,15 @@
 A trace stores *metadata only*: requirements, the full routing decision (ranked candidates, every rejection
 with its reason codes, admission denials with the limit name, skipped candidates), attempts with error
 classes, HTTP status and latency, usage, cost, confidence and the outcome. Prompts, responses and secrets are
-never stored (``content_capture`` stays off; this build does not implement capture at all). Upstream error
-text is stored only after ``security.redaction.redact_for_storage`` with the exact credential secret.
+never stored here. With the opt-in ``content_capture`` setting, the scrubbed request messages and response
+text go to a separate ``trace_contents`` row with a short expiry of its own (``services/content_capture.py``).
+Upstream error text is stored only after ``security.redaction.redact_for_storage`` with the exact credential
+secret.
+
+Timings: ``total_ms`` (request start to outcome), ``upstream_ms`` (sum of the dispatched attempts'
+``latency_ms``) and ``overhead_ms`` (``total_ms - upstream_ms``: the gateway's own time). Each attempt also
+records ``overhead_ms``: the gateway time spent on it before dispatch (admission, egress check, secret
+decrypt, request build).
 
 Outcome (``requests.status``): ``success``, ``error`` (no upstream success), ``partial`` (stream failed
 after the first byte reached the client), ``cancelled`` (client went away) or ``rejected`` (refused before
@@ -31,6 +38,7 @@ from keyladder.ids import new_ulid
 from keyladder.routing.engine import RoutePlan
 from keyladder.routing.requirements import Requirements
 from keyladder.security.redaction import redact_for_storage
+from keyladder.services.content_capture import ContentCapture
 
 log = logging.getLogger("keyladder.traces")
 
@@ -52,6 +60,7 @@ class AttemptRecord:
     error_class: str | None = None
     http_status: int | None = None
     latency_ms: int | None = None
+    overhead_ms: int | None = None
     retry_after_s: float | None = None
     committed_stream: bool = False
     input_tokens: int | None = None
@@ -144,6 +153,8 @@ class TraceRecorder:
     credential_id: str | None = None
     first_byte_ms: int | None = None
     total_ms: int | None = None
+    upstream_ms: int | None = None
+    overhead_ms: int | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
     cost_micro: int | None = None
@@ -152,6 +163,8 @@ class TraceRecorder:
     key_last_used_at: datetime | None = None
     #: secrets to scrub from any stored text (credential secrets used by this request).
     _secrets: list[str] = field(default_factory=list, repr=False)
+    #: opt-in content capture for this request (``None`` = capture off, the default).
+    capture: ContentCapture | None = field(default=None, repr=False)
     written: bool = False
     #: ledger/health writes queued by the executor (successful settlement): they commit in the trace's
     #: write transaction, so a successful request costs one write transaction less.
@@ -188,6 +201,17 @@ class TraceRecorder:
         if error_message:
             self.decision["error_message"] = self.scrub(error_message)
         self.total_ms = max(0, int((time.monotonic() - self.started_monotonic) * 1000))
+        self.upstream_ms, self.overhead_ms = split_timings(self.total_ms, self.attempts)
+
+
+def split_timings(total_ms: int, attempts: list[AttemptRecord]) -> tuple[int | None, int]:
+    """``(upstream_ms, overhead_ms)``: upstream is the sum of the attempts' measured upstream latency
+    (``None`` when no attempt was dispatched); overhead is the rest of ``total_ms``, never negative."""
+    measured = [a.latency_ms for a in attempts if a.latency_ms is not None]
+    if not measured:
+        return None, total_ms
+    upstream = sum(max(0, m) for m in measured)
+    return upstream, max(0, total_ms - upstream)
 
 
 @dataclass(frozen=True)
@@ -249,6 +273,8 @@ async def write_trace(
                 attempts_count=len(rec.attempts),
                 first_byte_ms=rec.first_byte_ms,
                 total_ms=rec.total_ms,
+                upstream_ms=rec.upstream_ms,
+                overhead_ms=rec.overhead_ms,
                 input_tokens=rec.input_tokens,
                 output_tokens=rec.output_tokens,
                 cost_micro=rec.cost_micro,
@@ -257,6 +283,10 @@ async def write_trace(
             )
         )
         await db.flush()
+        if rec.capture is not None:
+            content = rec.capture.row(rec.request_id, created_at=rec.created_at, extra_secrets=rec._secrets)
+            if content is not None:
+                db.add(content)
         for a in rec.attempts:
             db.add(
                 RequestAttempt(
@@ -272,6 +302,7 @@ async def write_trace(
                     error_class=a.error_class,
                     http_status=a.http_status,
                     latency_ms=a.latency_ms,
+                    overhead_ms=a.overhead_ms,
                     retry_after_s=a.retry_after_s,
                     committed_stream=a.committed_stream,
                     input_tokens=a.input_tokens,

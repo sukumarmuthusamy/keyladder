@@ -162,6 +162,8 @@ class RequestContext:
     allowed_models: frozenset[str] | None = None
     may_use_reserve: bool = False
     overrides: Overrides = field(default_factory=Overrides)
+    #: the key's per-request cost ceiling in micro-USD (``None`` = none); the route may set a lower one.
+    max_cost_micro_usd: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,3 +179,6 @@ class RoutingSnapshot:
     #: credential/pool level cooldowns (quota exhaustion), keyed like ``exhausted_scopes``.
     scope_cooldowns: Mapping[str, datetime] = field(default_factory=dict)
     version: str = ""
+    #: names (``model_id`` and ``provider/model_id``) of catalog or owner models that no deployment
+    #: serves, mapped to a client-safe explanation (``model_not_served``, e.g. "add a groq credential").
+    unserved_models: Mapping[str, str] = field(default_factory=dict)

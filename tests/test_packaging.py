@@ -29,8 +29,27 @@ class TestDockerfile:
             assert match, arg
             image = match.group(1)
             assert ":" in image and not image.endswith((":latest", ":lts")), image
-        assert "release CI pins them by digest" in DOCKERFILE
         assert DOCKERFILE.count("FROM ") >= 4
+        # Every external base comes from one of those build args, so a release can pin it by digest.
+        for line in re.findall(r"^FROM (\S+)", DOCKERFILE, re.M):
+            assert line.startswith("${") or line in {"uv", "web", "builder"}, line
+
+    def test_release_builds_pin_every_base_image_by_digest(self) -> None:
+        """release.yml overrides each base-image build arg with the Dockerfile's tag plus a digest."""
+        release = yaml.safe_load((ROOT / ".github" / "workflows" / "release.yml").read_text())
+        build = next(
+            step
+            for step in release["jobs"]["image"]["steps"]
+            if str(step.get("uses", "")).startswith("docker/build-push-action@")
+        )
+        build_args = build["with"]["build-args"]
+        for arg in ("NODE_IMAGE", "PYTHON_IMAGE", "UV_IMAGE"):
+            default = re.search(rf"^ARG {arg}=(\S+)$", DOCKERFILE, re.M)
+            assert default, arg
+            pinned = release["env"][arg]
+            assert re.fullmatch(re.escape(default.group(1)) + r"@sha256:[0-9a-f]{64}", pinned), (arg, pinned)
+            assert f"{arg}=${{{{ env.{arg} }}}}" in build_args, arg
+        assert "digest-pinned" in DOCKERFILE and "release.yml" in DOCKERFILE  # the comment says how
 
     def test_locked_install_without_dev_dependencies(self) -> None:
         assert "uv sync --locked --no-dev --extra postgres --no-install-project" in DOCKERFILE

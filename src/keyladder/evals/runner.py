@@ -20,6 +20,7 @@ from keyladder.evals.checks import Checker, plan_order, plan_rejections, request
 from keyladder.evals.exchange import RequestRun, build_body, dry_run, send
 from keyladder.evals.gateway import EvalGateway, database_files, isolated_gateway
 from keyladder.evals.loader import LoadedScenario, canonical_digest
+from keyladder.evals.operations import run_operation
 from keyladder.evals.results import ScenarioResult, ScenarioStats, Timing
 from keyladder.evals.schema import PolicyVariant, Scenario
 from keyladder.routing.config import builtin_routes
@@ -393,6 +394,8 @@ async def run_scenario(loaded: LoadedScenario, variant: PolicyVariant | None = N
             for spec in scenario.requests:
                 if spec.advance_clock_s:
                     gw.clock.advance(spec.advance_clock_s)
+                if spec.operation is not None:
+                    await run_operation(chk, gw, spec.operation, spec.id)
                 body = build_body(spec, runs)
                 run = RequestRun(spec, body)
                 if spec.simulate:

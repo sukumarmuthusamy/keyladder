@@ -124,3 +124,24 @@ def test_digest_is_stable_and_changes_with_content() -> None:
     b = parse_scenario(scenario())
     c = parse_scenario(scenario(version=2))
     assert a.digest == b.digest != c.digest
+
+
+def test_operation_steps_are_only_allowed_in_the_operations_category() -> None:
+    data = scenario()
+    data["requests"][0]["operation"] = {"kind": "backup_restore"}
+    with pytest.raises(ScenarioError, match="operations category"):
+        parse_scenario(data)
+    data["category"] = "operations"
+    assert parse_scenario(data).scenario.requests[0].operation is not None
+    data["requests"][0]["operation"] = {"kind": "format_disk"}
+    with pytest.raises(ScenarioError, match="kind"):
+        parse_scenario(data)
+
+
+def test_operations_manual_scenarios_exist() -> None:
+    ids = {s.scenario.id for s in load_suite(SUITE)}
+    assert {
+        "operations.backup-restore",
+        "operations.missing-master-key",
+        "operations.failed-migration",
+    } <= ids

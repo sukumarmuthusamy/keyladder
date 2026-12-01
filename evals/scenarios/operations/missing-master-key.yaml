@@ -1,0 +1,26 @@
+id: operations.missing-master-key
+version: 1
+category: operations
+title: A restart without the master key fails closed and changes nothing; with the key it serves again
+description: >-
+  Stops the gateway and starts it with no KEYLADDER_MASTER_KEY and no key file. Startup must refuse with
+  master_key_missing, must not generate a new key and must not write to the database (its files are
+  hashed before and after). Started again with the right key, the same virtual key and the same
+  encrypted credential serve the next request.
+tags: [master-key, fail-closed, operations-manual]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+requests:
+  - id: before-restart
+    body: {model: auto, messages: [{role: user, content: "before the restart"}]}
+    expect: {status: 200, served_by: G1/mock-text}
+  - id: after-restart-with-key
+    operation: {kind: restart_without_master_key}
+    body: {model: auto, messages: [{role: user, content: "after the restart"}]}
+    expect: {status: 200, served_by: G1/mock-text, upstream_calls: 1}
+expect:
+  ledger: {states: {settled: 2}}
+  upstream: {calls: {G1/mock-text: 2}}

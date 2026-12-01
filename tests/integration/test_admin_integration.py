@@ -135,7 +135,9 @@ async def test_discover_models_adds_unknown_capability_models(ladder: Harness) -
     assert row.capabilities["chat"]["state"] == "inferred" and "tools" not in row.capabilities
     # Explicit credential_models rows restrict: the primary does not serve the new model.
     r = await h.chat(h.keys["app"], {**HI, "model": "gemini/mock-json"})
-    assert r.status_code == 404 and r.json()["error"]["code"] == "model_not_found"
+    # ... so the model is known but not served (fresh-eyes review m15), and the message says why.
+    assert r.status_code == 404 and r.json()["error"]["code"] == "model_not_served"
+    assert "no gemini credential is assigned this model" in r.json()["error"]["message"]
     # A credential without explicit rows serves every enabled model of its provider, but a discovered
     # model is paid-with-unknown-price until the owner says otherwise: never routed.
     await h.apply(

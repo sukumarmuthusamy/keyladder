@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import os
 
 import httpx
 from fastapi import FastAPI
@@ -20,10 +19,11 @@ from keyladder.settings import Settings
 log = logging.getLogger("keyladder.app")
 
 
-def demo_requested(explicit: bool | None) -> bool:
+def demo_requested(explicit: bool | None, settings: Settings) -> bool:
+    """``create_app(demo=...)`` / ``serve --demo`` first, else ``KEYLADDER_DEMO`` (environment or .env)."""
     if explicit is not None:
         return explicit
-    return os.environ.get("KEYLADDER_DEMO", "").strip().lower() in ("1", "true", "yes", "on")
+    return settings.demo
 
 
 def configure_app(

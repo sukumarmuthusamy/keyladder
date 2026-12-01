@@ -291,10 +291,59 @@ class ConfigBundle:
     notes: tuple[str, ...]
     pool_cooldowns: Mapping[str, datetime]
     secrets: Mapping[str, SecretMaterial] = field(repr=False)
+    #: see ``RoutingSnapshot.unserved_models``
+    unserved_models: Mapping[str, str] = field(default_factory=dict, repr=False)
 
     @property
     def has_round_robin(self) -> bool:
         return any(cfg.strategy == "round_robin" for cfg in self.routes.values())
+
+
+def unserved_models(
+    models: list[ModelEntry],
+    creds: list[Credential],
+    deployments: list[DeploymentSnap],
+    providers: Mapping[str, ResolvedProvider],
+) -> dict[str, str]:
+    """Why each known model (catalog or owner-added) that no deployment serves cannot be used.
+
+    Keys are the names a client may send (``model_id`` and ``provider/model_id``); values are client-safe
+    messages for ``model_not_served`` (fresh-eyes review m15: "no route or model named" misled newcomers
+    who asked for a catalog model before adding that provider's credential)."""
+    served = {d.model.id for d in deployments}
+    cred_slugs = {c.provider_slug for c in creds}
+    by_name: dict[str, list[tuple[str, str]]] = {}
+    for m in models:
+        if m.id in served:
+            continue
+        slug = m.provider_slug
+        if not m.enabled:
+            kind = "disabled"
+        elif slug not in cred_slugs:
+            kind = "no_credential"
+        elif slug not in providers:
+            kind = "no_profile"
+        else:
+            kind = "not_assigned"
+        for name in (m.model_id, f"{slug}/{m.model_id}"):
+            entries = by_name.setdefault(name, [])
+            if (slug, kind) not in entries:
+                entries.append((slug, kind))
+    out: dict[str, str] = {}
+    for name, entries in by_name.items():
+        missing = [slug for slug, kind in entries if kind == "no_credential"]
+        hints: list[str] = []
+        if missing:
+            hints.append(f"add a {' or '.join(dict.fromkeys(missing))} credential")
+        for slug, kind in entries:
+            if kind == "not_assigned":
+                hints.append(f"no {slug} credential is assigned this model")
+            elif kind == "no_profile":
+                hints.append(f"the {slug} provider has no usable profile")
+            elif kind == "disabled":
+                hints.append(f"the owner disabled the {slug} model")
+        out[name] = f"model '{name}' is known but no enabled credential can serve it ({'; '.join(hints)})"
+    return out
 
 
 async def load_config(db: AsyncSession, version: int) -> ConfigBundle:
@@ -394,6 +443,8 @@ async def load_config(db: AsyncSession, version: int) -> ConfigBundle:
                 )
             )
 
+    unserved = unserved_models(models, creds, deployments, providers)
+
     # routes
     route_rows = list((await db.execute(select(Route))).scalars())
     version_ids = [r.current_version_id for r in route_rows if r.current_version_id]
@@ -457,6 +508,7 @@ async def load_config(db: AsyncSession, version: int) -> ConfigBundle:
         notes=tuple(notes),
         pool_cooldowns={p.id: p.cooldown_until for p in pools if p.cooldown_until is not None},
         secrets=secrets,
+        unserved_models=unserved,
     )
 
 
@@ -495,6 +547,7 @@ def assemble(
         exhausted_scopes=frozenset(),
         scope_cooldowns=scope_cooldowns,
         version=f"cfg{config.version}@{now.isoformat()}",
+        unserved_models=config.unserved_models,
     )
     return SnapshotBundle(
         snapshot=snapshot,
@@ -506,6 +559,13 @@ def assemble(
         deployments_by_id={d.id: d for d in deployments},
         config=config,
     )
+
+
+def with_route_override(bundle: SnapshotBundle, name: str, config: RouteConfig) -> SnapshotBundle:
+    """The same snapshot with route ``name`` replaced (or added) by ``config``, enabled. Used to dry-run an
+    unpublished draft (``/simulate`` ``route_config``, publish checks); never used on the request path."""
+    snapshot = replace(bundle.snapshot, routes={**bundle.snapshot.routes, name: config})
+    return replace(bundle, snapshot=snapshot, disabled_routes=bundle.disabled_routes - {name})
 
 
 async def build_snapshot(db: AsyncSession, now: datetime) -> SnapshotBundle:
@@ -578,4 +638,6 @@ __all__ = [
     "model_snap",
     "resolve_provider",
     "resolve_provider_for",
+    "unserved_models",
+    "with_route_override",
 ]

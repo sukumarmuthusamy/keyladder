@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from keyladder.api.deps import get_ctx
 from keyladder.routing.config import builtin_routes
 from keyladder.services.inference import service_for
-from keyladder.services.inference_runtime import authenticate
+from keyladder.services.inference_runtime import authenticate, check_endpoint
 from keyladder.services.snapshot import build_snapshot
 
 router = APIRouter(tags=["v1"])
@@ -46,6 +46,7 @@ async def list_models(request: Request) -> Response:
     now = ctx.clock.now()
     async with ctx.sessionmaker() as db:
         principal = await authenticate(db, request, now, allow_x_api_key=True)
+        check_endpoint(principal, "models")
         bundle = await build_snapshot(db, now)
     snap = bundle.snapshot
     data: list[dict[str, Any]] = []

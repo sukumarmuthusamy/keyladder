@@ -1,0 +1,35 @@
+id: operations.backup-restore
+version: 1
+category: operations
+title: An encrypted backup restored into a blank instance keeps keys, secrets, routes and spent budget
+description: >-
+  Serves one request, backs the database up (encrypted archive, nothing readable in the file), restores
+  it into a new, empty data directory that has only the master key, and starts the gateway there. The
+  same virtual key still works, the restored credential still decrypts and is still first in the ladder,
+  and the request already counted against the daily limit is still counted: a restore never resets a
+  budget.
+tags: [backup, restore, operations-manual]
+gateway:
+  models:
+    - {provider: gemini, model_id: mock-text}
+    - {provider: groq, model_id: mock-text}
+  credentials:
+    - {provider: gemini, name: G1, priority: 1, models: [mock-text], billing: free}
+    - {provider: groq, name: Q1, priority: 2, models: [mock-text], billing: free}
+  limits:
+    - {name: app-two-per-day, scope_type: project, scope: app, metric: requests, window_kind: day, cap: 2}
+requests:
+  - id: before-backup
+    body: {model: auto, messages: [{role: user, content: "before the backup"}]}
+    expect: {status: 200, served_by: G1/mock-text}
+  - id: after-restore
+    operation: {kind: backup_restore}
+    body: {model: auto, messages: [{role: user, content: "after the restore"}]}
+    expect: {status: 200, served_by: G1/mock-text, upstream_calls: 1}
+  - id: budget-survived-restore
+    body: {model: auto, messages: [{role: user, content: "third request of the day"}]}
+    expect: {status: 429, error_code: quota_exhausted, upstream_calls: 0}
+expect:
+  ledger: {states: {settled: 2}}
+  upstream: {calls: {G1/mock-text: 2}, never_called: [Q1/mock-text]}
+  traces: {count: 3}

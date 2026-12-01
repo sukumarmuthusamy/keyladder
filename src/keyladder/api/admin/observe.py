@@ -6,13 +6,13 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from keyladder.api.admin.common import CursorPage, OutModel, get_or_404
 from keyladder.api.admin.decision_models import Decision, Requirements
 from keyladder.api.deps import DB, Ctx, Principal
-from keyladder.db.models import AuditEvent, Limit, RequestAttempt, RequestTrace
+from keyladder.db.models import AuditEvent, Limit, RequestAttempt, RequestTrace, TraceContent
 from keyladder.errors import invalid
 from keyladder.quota.usage import GroupBy, grouped_usage, limit_status
 
@@ -108,6 +108,8 @@ class TraceSummary(OutModel):
     attempts_count: int
     first_byte_ms: int | None
     total_ms: int | None
+    upstream_ms: int | None = Field(default=None, description="time spent in upstream calls")
+    overhead_ms: int | None = Field(default=None, description="gateway overhead (total minus upstream)")
     input_tokens: int | None
     output_tokens: int | None
     cost_micro: int | None
@@ -125,11 +127,22 @@ class AttemptOut(OutModel):
     outcome: str
     error_class: str | None
     http_status: int | None
-    latency_ms: int | None
+    latency_ms: int | None = Field(description="upstream time of this attempt")
+    overhead_ms: int | None = Field(default=None, description="gateway time before dispatch")
     retry_after_s: float | None
     committed_stream: bool
     input_tokens: int | None
     output_tokens: int | None
+
+
+class CapturedContentOut(OutModel):
+    """Opt-in captured content (``content_capture``), scrubbed of known secrets; present only while kept."""
+
+    created_at: datetime
+    expires_at: datetime
+    request_messages: list[Any] | None
+    response_text: str | None
+    truncated: bool
 
 
 class TraceDetail(TraceSummary):
@@ -137,6 +150,9 @@ class TraceDetail(TraceSummary):
     decision: Decision | None
     retention_until: datetime | None
     attempts: list[AttemptOut] = []
+    captured_content: CapturedContentOut | None = Field(
+        default=None, description="only present when content capture stored content for this trace"
+    )
 
 
 @router.get("/traces", response_model=CursorPage[TraceSummary], tags=["traces"])
@@ -193,6 +209,9 @@ async def get_trace(request_id: str, db: DB, _: Principal) -> TraceDetail:
     ).scalars()
     detail = TraceDetail.model_validate(row)
     detail.attempts = [AttemptOut.model_validate(a) for a in attempts]
+    content = await db.get(TraceContent, row.id)
+    if content is not None:
+        detail.captured_content = CapturedContentOut.model_validate(content)
     return detail
 
 

@@ -8,7 +8,10 @@ from enum import StrEnum
 class CapabilityState(StrEnum):
     """How much we know about a model capability.
 
-    ``verified`` is only ever set by a recorded probe (never by the bundled catalog). ``documented``
+    ``verified`` means a recorded live probe passed, and its ``source`` says whose (ADR 0011): either a
+    probe on this install (``live_probe``: ``keyladder live-check --probe`` or the admin probe endpoint), or
+    the maintainers' probe on the date the bundled catalog names (``catalog:live_probe``, only on models
+    with a ``live_probe`` date; the loader refuses ``verified`` without one). ``documented``
     means provider documentation (as read on the catalog's checked date) says it is supported.
     ``inferred`` comes from indirect evidence (e.g. a provider model listing's ``supported_parameters``).
     """

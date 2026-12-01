@@ -69,7 +69,9 @@ def _discover() -> Validator | None:
     return None
 
 
-def validate_route_config(config: Any) -> dict[str, Any]:
+def check_structure(config: object) -> dict[str, Any]:
+    """Structural checks only (JSON object, bounded size and depth). Route drafts are stored after this
+    check, so work in progress can be saved before it is schema-valid; publishing validates fully."""
     if not isinstance(config, dict):
         raise RouteConfigError("route config must be a JSON object")
     try:
@@ -80,6 +82,11 @@ def validate_route_config(config: Any) -> dict[str, Any]:
         raise RouteConfigError(f"route config exceeds {MAX_CONFIG_BYTES} bytes")
     if _depth(config) > MAX_DEPTH:
         raise RouteConfigError(f"route config nests deeper than {MAX_DEPTH} levels")
+    return config
+
+
+def validate_route_config(raw: Any) -> dict[str, Any]:
+    config = check_structure(raw)
     validator = _discover()
     if validator is None:
         return config

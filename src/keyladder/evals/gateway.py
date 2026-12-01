@@ -171,10 +171,50 @@ class EvalGateway:
     logs: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     admin_headers: dict[str, str] | None = None
+    #: the scenario's private temporary directory (removed on exit); restored databases live below it.
+    root: Path | None = None
+    upstream_client: httpx.AsyncClient | None = None
+    _running: contextlib.AsyncExitStack | None = None
+    _session_token: str = ""
 
     @property
     def maker(self) -> Any:
         return self.app.state.ctx.sessionmaker
+
+    async def start(self, settings: Settings | None = None) -> None:
+        """Start (or restart) the gateway process on ``settings`` (default: the current settings).
+
+        Raises whatever startup raises (e.g. a missing master key); the gateway is then not running."""
+        from keyladder.app import create_app
+        from keyladder.providers.http import EgressGuard
+
+        assert self._running is None, "gateway already running"
+        settings = settings or self.settings
+        app = create_app(
+            settings,
+            clock=self.clock,
+            upstream_client=self.upstream_client,
+            demo=False,
+            import_env_credentials=False,  # the operator's keys never enter an evaluation
+        )
+        app.state.background_tasks = []  # no reconciler: the fake clock never moves on its own
+        stack = contextlib.AsyncExitStack()
+        await stack.enter_async_context(app.router.lifespan_context(app))
+        app.state.gateway.egress = EgressGuard(resolver=lambda host, port: [DOC_ADDRESS])
+        client = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://localhost", timeout=60
+        )
+        stack.push_async_callback(app.state.gateway.drain)
+        stack.push_async_callback(client.aclose)
+        self.app, self.client, self.settings, self._running = app, client, settings, stack
+        if self.admin_headers is not None:
+            self.client.cookies.set(cookie_name(self.settings.port), self._session_token)
+
+    async def stop(self) -> None:
+        """Stop the gateway (drain in-flight work, run the shutdown hooks, release the database)."""
+        stack, self._running = self._running, None
+        if stack is not None:
+            await stack.aclose()
 
     async def drain(self) -> None:
         await self.app.state.gateway.drain()
@@ -186,20 +226,23 @@ class EvalGateway:
         return await self.client.get(path, headers=self.admin_headers)
 
     async def _owner_session(self) -> None:
-        """An owner row with an unusable password hash plus a session: admin reads without Argon2 work."""
+        """An owner row with an unusable password hash plus a session: admin reads without Argon2 work.
+        (After a restore the restored owner is reused: Keyladder has exactly one owner.)"""
         ctx = self.app.state.ctx
         now = self.clock.now()
         async with self.maker() as db, write_tx(db):
-            owner = Owner(
-                id=new_ulid(),
-                username="eval-owner",
-                password_hash="!eval-owner-no-password-login",  # noqa: S106 - not a hash: login impossible
-                created_at=now,
-                updated_at=now,
-                password_changed_at=now,
-            )
-            db.add(owner)
-            await db.flush()
+            owner = (await db.execute(select(Owner))).scalars().first()
+            if owner is None:
+                owner = Owner(
+                    id=new_ulid(),
+                    username="eval-owner",
+                    password_hash="!eval-owner-no-password-login",  # noqa: S106 - not a hash: no login
+                    created_at=now,
+                    updated_at=now,
+                    password_changed_at=now,
+                )
+                db.add(owner)
+                await db.flush()
             _, token, csrf = await create_session(
                 db,
                 owner,
@@ -208,6 +251,7 @@ class EvalGateway:
                 user_agent_hash=None,
                 source_ip_hash=None,
             )
+        self._session_token = token
         self.client.cookies.set(cookie_name(self.settings.port), token)
         self.admin_headers = {"x-csrf-token": csrf, "origin": "http://localhost"}
 
@@ -399,9 +443,6 @@ async def _template_db() -> tuple[Path, str]:
 @contextlib.asynccontextmanager
 async def isolated_gateway(scenario: Scenario) -> AsyncIterator[EvalGateway]:
     """Start a throwaway gateway configured for ``scenario``; everything is deleted on exit."""
-    from keyladder.app import create_app
-    from keyladder.providers.http import EgressGuard
-
     template_dir, master = await _template_db()
     tmp = Path(tempfile.mkdtemp(prefix="keyladder-eval-"))
     for f in template_dir.iterdir():
@@ -414,29 +455,41 @@ async def isolated_gateway(scenario: Scenario) -> AsyncIterator[EvalGateway]:
     upstream_client = httpx.AsyncClient(transport=upstream, follow_redirects=False, trust_env=False)
     try:
         with capture_logs() as sink:
-            app = create_app(
-                settings,
+            gw = EvalGateway(
+                app=FastAPI(),  # replaced by start()
                 clock=clock,
+                settings=settings,
+                upstream=upstream,
+                client=upstream_client,  # replaced by start()
+                data_dir=tmp,
+                secrets=secrets,
+                logs=sink,
+                root=tmp,
                 upstream_client=upstream_client,
-                demo=False,
-                import_env_credentials=False,  # the operator's keys never enter an evaluation
             )
-            app.state.background_tasks = []  # no reconciler: the fake clock never moves on its own
-            async with app.router.lifespan_context(app):
-                app.state.gateway.egress = EgressGuard(resolver=lambda host, port: [DOC_ADDRESS])
-                client = httpx.AsyncClient(
-                    transport=httpx.ASGITransport(app=app), base_url="http://localhost", timeout=60
-                )
-                gw = EvalGateway(app, clock, settings, upstream, client, tmp, secrets, logs=sink)
-                try:
-                    await _configure(gw, scenario)
-                    yield gw
-                finally:
-                    await client.aclose()
-                    await app.state.gateway.drain()
+            await gw.start()
+            try:
+                await _configure(gw, scenario)
+                yield gw
+            finally:
+                await gw.stop()
     finally:
         await upstream_client.aclose()
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def eval_settings(data_dir: Path, master_b64: str | None) -> Settings:
+    """Settings for a (re)started evaluation gateway on ``data_dir/eval.db``; ``None`` = no master key
+    configured (and no key file in ``data_dir``)."""
+    if master_b64 is not None:
+        return _eval_settings(data_dir, master_b64)
+    return Settings(
+        _env_file=None,
+        data_dir=data_dir,
+        database_url=f"sqlite+aiosqlite:///{(data_dir / 'eval.db').resolve()}",
+        master_key=None,
+        master_key_file=data_dir / "master.key",
+    )
 
 
 def database_files(gw: EvalGateway) -> list[Path]:

@@ -181,6 +181,57 @@ def test_backup_restore_and_rotation(env: Path, tmp_path: Path, monkeypatch: pyt
     assert "openai/primary" in invoke("export")  # runtime opens with the new key
 
 
+def test_backup_keep_prunes_only_old_automatic_backups(env: Path) -> None:
+    invoke("migrate")
+    backups = env / "backups"
+    backups.mkdir(mode=0o700, exist_ok=True)
+    old = [backups / f"keyladder-backup-2025010{i}T000000Z.klbak" for i in range(1, 4)]
+    safety = backups / "pre-rotation-20250101T000000000000Z.klbak"
+    for path in [*old, safety]:
+        path.write_bytes(b"old")
+    out = invoke("backup", "--keep", "2")
+    written = [p for p in backups.glob("keyladder-backup-*.klbak") if p not in old]
+    assert len(written) == 1 and written[0].read_bytes().startswith(b"KEYLADDER-BACKUP")
+    assert sorted(backups.iterdir()) == sorted([old[2], written[0], safety])
+    assert out.count("removed old backup") == 2
+    refused = runner.invoke(app, ["backup", "--keep", "0"])
+    assert refused.exit_code != 0
+
+
+def test_restore_of_unencrypted_v2_backup_warns(
+    env: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import json
+    import zipfile
+
+    from keyladder.security.master_key import read_key_file
+    from keyladder.services.backup import decrypt_archive, seal_manifest
+
+    invoke("migrate")
+    archive = tmp_path / "b.klbak"
+    invoke("backup", "--output", str(archive))
+    key = read_key_file(env / "master.key")
+    legacy = tmp_path / "legacy.zip"
+    with (
+        zipfile.ZipFile(io.BytesIO(decrypt_archive(archive, key))) as src,
+        zipfile.ZipFile(legacy, "w") as dst,
+    ):
+        for name in src.namelist():
+            content = src.read(name)
+            if name == "manifest.json":
+                manifest = {**json.loads(content), "format_version": 2}
+                content = json.dumps(seal_manifest(manifest, key)).encode()
+            dst.writestr(name, content)
+    other = tmp_path / "other"
+    other.mkdir()
+    shutil.copy2(env / "master.key", other / "master.key")
+    monkeypatch.setenv("KEYLADDER_DATA_DIR", str(other))
+    result = runner.invoke(app, ["restore", str(legacy)])
+    assert result.exit_code == 0, result.output
+    assert "unencrypted format v2" in result.output and "restored" in result.output
+
+
 def test_restore_without_key_fails(env: Path, tmp_path: Path) -> None:
     archive = tmp_path / "x.zip"
     archive.write_bytes(b"not a zip")

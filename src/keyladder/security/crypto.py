@@ -79,9 +79,10 @@ class MasterKey:
     def kek_id(self) -> str:
         return hmac.new(self.raw, b"keyladder:kek-id:v1", hashlib.sha256).hexdigest()[:16]
 
-    def derive(self, label: str, length: int = 32) -> bytes:
-        """Derive an independent sub-key (HKDF-SHA256) for a named purpose."""
-        hkdf = HKDF(algorithm=hashes.SHA256(), length=length, salt=None, info=f"keyladder:{label}".encode())
+    def derive(self, label: str, length: int = 32, *, salt: bytes | None = None) -> bytes:
+        """Derive an independent sub-key (HKDF-SHA256) for a named purpose (``salt``: optional, e.g. a
+        random per-file value so every backup archive gets its own key)."""
+        hkdf = HKDF(algorithm=hashes.SHA256(), length=length, salt=salt, info=f"keyladder:{label}".encode())
         return hkdf.derive(self.raw)
 
 

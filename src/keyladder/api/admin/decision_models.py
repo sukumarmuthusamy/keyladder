@@ -205,6 +205,8 @@ class SimulateResult(Loose):
     would_try: list[str] | None = None
     explanation: list[str] | None = None
     error: SimulateError | None = None
+    #: true when the request carried a ``route_config`` override (an unpublished draft was simulated)
+    route_config_override: bool | None = None
 
 
 __all__ = [

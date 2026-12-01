@@ -8,6 +8,8 @@ Every ``interval`` seconds (``app.state.reconcile_interval_s``, default 30):
   processed (and billed) the attempt. Uncertain rows keep counting their reserved amounts toward every limit
   until the owner resolves them (``/admin/api/ledger/...``).
 * Traces past ``retention_until`` and audit events older than ``audit_retention_days`` are deleted.
+* Opt-in captured content (``trace_contents``) past its ``expires_at`` (``content_capture_retention_hours``,
+  default 24 h) is deleted, whatever the trace's own retention.
 
 The ledger itself (``usage_entries``) is never pruned: it is the usage history limits are computed from.
 The lease-expiry writes live in ``keyladder.quota.admission.expire_leases`` (only ``quota/`` writes the
@@ -30,7 +32,7 @@ from keyladder.clock import Clock
 from keyladder.db.models import AuditEvent, RequestTrace
 from keyladder.db.tx import write_tx
 from keyladder.quota import admission
-from keyladder.services import app_settings
+from keyladder.services import app_settings, content_capture
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -46,6 +48,7 @@ class ReconcileReport:
     uncertain: int
     traces_pruned: int
     audit_pruned: int
+    content_purged: int = 0
 
 
 def _count(result: object) -> int:
@@ -66,7 +69,8 @@ async def reconcile_once(maker: async_sessionmaker[AsyncSession], clock: Clock) 
             )
         )
         audit = await db.execute(delete(AuditEvent).where(AuditEvent.ts < now - timedelta(days=audit_days)))
-    report = ReconcileReport(released, uncertain, _count(traces), _count(audit))
+        content = await content_capture.purge_expired(db, now)
+    report = ReconcileReport(released, uncertain, _count(traces), _count(audit), content)
     if report.released or report.uncertain:
         log.info(
             "reconciler: %d released, %d uncertain",

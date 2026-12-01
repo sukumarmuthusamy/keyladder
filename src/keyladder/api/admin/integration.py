@@ -73,6 +73,13 @@ class SimulateIn(StrictModel):
     body: dict[str, Any] | None = Field(default=None, description="a chat-completions body (optional)")
     requirements: RequirementFlags | None = None
     overrides: OverridesIn | None = None
+    route_config: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "dry-run this unpublished route configuration (e.g. a draft) as the route named by `model`; "
+            "validated like a publish, never stored"
+        ),
+    )
 
 
 @router.post("/simulate", tags=["simulate"], response_model=SimulateResult, response_model_exclude_unset=True)
@@ -91,6 +98,7 @@ async def simulate_route(body: SimulateIn, request: Request, ctx: Ctx, _: Princi
         flags=body.requirements.model_dump(exclude_unset=True) if body.requirements else None,
         overrides=body.overrides.model_dump(exclude_none=True) if body.overrides else None,
         request_id=getattr(request.state, "request_id", "req_simulated"),
+        route_config=body.route_config,
         **kwargs,
     )
     return SimulateResult.model_validate(result)
@@ -226,6 +234,7 @@ async def reconcile_now(ctx: Ctx, _: Principal) -> dict[str, int]:
         "uncertain": report.uncertain,
         "traces_pruned": report.traces_pruned,
         "audit_pruned": report.audit_pruned,
+        "content_purged": report.content_purged,
     }
 
 

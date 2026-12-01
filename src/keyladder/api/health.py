@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from keyladder import __version__
 from keyladder.api.context import AppContext
+from keyladder.build_info import PROTOCOLS, build_sha
+from keyladder.settings import Settings
 
 router = APIRouter(tags=["health"])
 
@@ -30,6 +33,17 @@ async def ready(request: Request) -> JSONResponse | dict[str, str]:
     return {"status": "ok"}
 
 
-@router.get("/version")
-async def version() -> dict[str, str]:
-    return {"name": "keyladder", "version": __version__}
+class VersionInfo(BaseModel):
+    name: str
+    version: str = Field(description="semantic version of this build")
+    git_sha: str | None = Field(description="git commit of the build, when known")
+    protocols: list[str] = Field(description="wire protocols served under /v1")
+
+
+@router.get("/version", response_model=VersionInfo)
+async def version(request: Request) -> VersionInfo:
+    settings = getattr(request.app.state, "settings", None)
+    configured = settings.build_sha if isinstance(settings, Settings) else None
+    return VersionInfo(
+        name="keyladder", version=__version__, git_sha=build_sha(configured), protocols=list(PROTOCOLS)
+    )

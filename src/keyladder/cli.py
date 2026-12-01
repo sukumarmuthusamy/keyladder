@@ -29,7 +29,15 @@ from keyladder.security.master_key import configured_master_key, read_key_file
 from keyladder.security.server_lock import server_running
 from keyladder.services import owner as owner_svc
 from keyladder.services.audit import CLI
-from keyladder.services.backup import BackupError, create_backup, read_backup, restore_backup
+from keyladder.services.backup import (
+    LEGACY_WARNING,
+    BackupError,
+    create_backup,
+    default_backup_name,
+    prune_backups,
+    read_backup,
+    restore_backup,
+)
 from keyladder.services.catalog_sync import sync_catalog
 from keyladder.services.config_io import (
     ApplyResult,
@@ -253,14 +261,26 @@ def export(output: Annotated[Path | None, typer.Option("--output", "-o")] = None
 
 
 @app.command()
-def backup(output: Annotated[Path | None, typer.Option("--output", "-o")] = None) -> None:
-    """Write a consistent backup archive (secrets stay encrypted; the master key is NOT included)."""
+def backup(
+    output: Annotated[Path | None, typer.Option("--output", "-o")] = None,
+    keep: Annotated[
+        int | None,
+        typer.Option(
+            "--keep",
+            min=1,
+            help="after writing, keep only the newest N automatically named backups "
+            "(keyladder-backup-<timestamp>.klbak) in the backup's directory; pre-rotation and "
+            "pre-restore copies are never deleted",
+        ),
+    ] = None,
+) -> None:
+    """Write a consistent, encrypted backup archive (the master key is NOT included)."""
     settings = _settings()
 
     async def go() -> Path:
         async with runtime_scope(settings) as rt:
             stamp = rt.clock.now().strftime("%Y%m%dT%H%M%SZ")
-            target = output or settings.backups_dir / f"keyladder-backup-{stamp}.zip"
+            target = output or settings.backups_dir / default_backup_name(stamp)
             info = await create_backup(
                 rt.engine, rt.sessionmaker, target, clock=rt.clock, master=rt.master_key
             )
@@ -268,6 +288,13 @@ def backup(output: Annotated[Path | None, typer.Option("--output", "-o")] = None
 
     path = _run(go)
     typer.echo(f"backup written to {path}")
+    if keep is not None:
+        try:
+            removed = prune_backups(path.parent, keep)
+        except (BackupError, OSError) as exc:
+            raise _fail(f"backup written, but pruning old backups failed: {exc}") from None
+        for old in removed:
+            typer.echo(f"removed old backup {old}")
     typer.echo("Keep the master key backed up separately; it is required to restore.")
 
 
@@ -285,6 +312,8 @@ def restore(
         data = read_backup(file, loaded.key)
     except BackupError as exc:
         raise _fail(str(exc)) from None
+    if not data.encrypted:
+        typer.secho(f"warning: {LEGACY_WARNING}", fg=typer.colors.YELLOW, err=True)
 
     async def go() -> dict[str, int]:
         engine = create_engine(settings.resolved_database_url)

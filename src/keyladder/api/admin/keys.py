@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, computed_field
@@ -24,6 +25,7 @@ from keyladder.db.models import Project, VirtualKey
 from keyladder.db.tx import write_tx
 from keyladder.errors import conflict, invalid
 from keyladder.ids import new_ulid
+from keyladder.routing.config import MAX_COST_CEILING_MICRO_USD
 from keyladder.security.virtual_keys import generate_token, masked
 from keyladder.services.audit import changed_fields, record_audit
 
@@ -31,12 +33,21 @@ router = APIRouter(prefix="/keys", tags=["keys"])
 
 MAX_GRACE = timedelta(days=7)
 
+#: ``/v1`` endpoints a key can be scoped to (``keyladder.services.inference_runtime.KEY_ENDPOINTS``).
+KeyEndpoint = Literal["chat", "messages", "embeddings", "models"]
+_ENDPOINTS_HELP = 'null = all; e.g. ["embeddings"] for an embeddings-only key'
+_COST_HELP = "per-request cost ceiling in micro-USD (estimated maximum cost); null = none"
+
 
 class KeyCreate(StrictModel):
     name: str = Field(min_length=1, max_length=128)
     project_id: str
     allowed_routes: list[RouteName] | None = Field(default=None, description="null = inherit project")
     allowed_models: list[str] | None = Field(default=None, description="null = no extra restriction")
+    allowed_endpoints: list[KeyEndpoint] | None = Field(default=None, description=_ENDPOINTS_HELP)
+    max_cost_micro_usd: int | None = Field(
+        default=None, ge=0, le=MAX_COST_CEILING_MICRO_USD, description=_COST_HELP
+    )
     may_use_reserve: bool = False
     expires_at: datetime | None = None
 
@@ -45,6 +56,10 @@ class KeyUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=1, max_length=128)
     allowed_routes: list[RouteName] | None = None
     allowed_models: list[str] | None = None
+    allowed_endpoints: list[KeyEndpoint] | None = Field(default=None, description=_ENDPOINTS_HELP)
+    max_cost_micro_usd: int | None = Field(
+        default=None, ge=0, le=MAX_COST_CEILING_MICRO_USD, description=_COST_HELP
+    )
     may_use_reserve: bool | None = None
     expires_at: datetime | None = None
 
@@ -62,6 +77,8 @@ class KeyOut(OutModel):
     project_id: str
     allowed_routes: list[str] | None
     allowed_models: list[str] | None
+    allowed_endpoints: list[str] | None = None
+    max_cost_micro_usd: int | None = None
     may_use_reserve: bool
     expires_at: datetime | None
     revoked_at: datetime | None
@@ -82,7 +99,23 @@ class KeyWithToken(BaseModel):
     token: str = Field(description="shown once; store it now")
 
 
-_FIELDS = ("name", "allowed_routes", "allowed_models", "may_use_reserve", "expires_at")
+_FIELDS = (
+    "name",
+    "allowed_routes",
+    "allowed_models",
+    "allowed_endpoints",
+    "max_cost_micro_usd",
+    "may_use_reserve",
+    "expires_at",
+)
+
+
+def _endpoints(values: Sequence[str] | None) -> list[str] | None:
+    """De-duplicated, in a stable order (``null`` stays ``null`` = every endpoint)."""
+    if values is None:
+        return None
+    order = ("chat", "messages", "embeddings", "models")
+    return [e for e in order if e in set(values)]
 
 
 @router.get("", response_model=Page[KeyOut])
@@ -126,7 +159,10 @@ async def create_key(body: KeyCreate, ctx: Ctx, db: DB, owner: Principal) -> Key
             token_digest=generated.digest,
             created_at=now,
             updated_at=now,
-            **body.model_dump(),
+            **{
+                **body.model_dump(),
+                "allowed_endpoints": _endpoints(body.allowed_endpoints),
+            },
         )
         db.add(row)
         await db.flush()
@@ -157,6 +193,8 @@ async def update_key(key_id: str, body: KeyUpdate, ctx: Ctx, db: DB, owner: Prin
         for key, value in body.model_dump(exclude_unset=True).items():
             if value is None and key in ("name", "may_use_reserve"):
                 continue
+            if key == "allowed_endpoints":
+                value = _endpoints(value)
             setattr(row, key, value)
         changes = changed_fields(before, {f: getattr(row, f) for f in _FIELDS})
         if changes:

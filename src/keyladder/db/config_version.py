@@ -60,6 +60,7 @@ NON_ROUTING_TABLES = frozenset(
         "usage_entries",
         "requests",
         "request_attempts",
+        "trace_contents",  # opt-in captured content of traces; never routing
         "deployment_health",  # read fresh on every request
         "route_counters",  # read fresh on every request (round-robin)
         "eval_runs",
@@ -79,6 +80,8 @@ VOLATILE_COLUMNS: dict[str, frozenset[str]] = {
         }
     ),
     "virtual_keys": frozenset({"last_used_at", "updated_at"}),
+    # a route draft is never routed (ADR 0010): saving or discarding one must not touch the routing cache
+    "routes": frozenset({"draft_config", "draft_comment", "draft_updated_at", "draft_base_version"}),
 }
 
 VOLATILE_OPTION = "keyladder_volatile"
