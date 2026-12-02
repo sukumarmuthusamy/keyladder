@@ -23,7 +23,9 @@ URLs at build time (`hatch-fancy-pypi-readme`, configured in `pyproject.toml`). 
    - `CHANGELOG.md`: rename `## [Unreleased]` to `## [0.2.0] - YYYY-MM-DD` and start a new empty
      `## [Unreleased]` above it. The release notes are this section, word for word; the release fails
      if it is missing.
-4. **Merge, then tag the merge commit** and push the tag:
+4. **Merge, then tag the merge commit.** Either click **Actions → Release → Run workflow**, keep the branch
+   on `main` and enter the tag (`v0.2.0`): the workflow checks it equals `v` + the version in
+   `pyproject.toml`, creates it on `main`'s latest commit and releases it. Or tag locally and push the tag:
 
    ```bash
    git switch main && git pull --ff-only
@@ -39,10 +41,11 @@ URLs at build time (`hatch-fancy-pypi-readme`, configured in `pyproject.toml`). 
 
 ## What the pipeline does
 
-`release.yml` runs only for pushed tags that start with `v`.
+`release.yml` runs for pushed tags that start with `v`, and from the Actions tab ("Run workflow" on `main`).
 
 | Job | What it does | Fails when |
 |---|---|---|
+| `tag` | Uses the pushed tag; a manual run creates the requested tag on the commit it runs on (an annotated tag by `github-actions[bot]`). | A manual run is not on `main`, the tag is not `v` + the `pyproject.toml` version, or the tag exists. |
 | `ci` | Runs all of `ci.yml` on the tag (it is a reusable workflow): ruff, mypy, pytest with the coverage floor, OpenAPI drift, PostgreSQL tests, dashboard lint/type/test/build, Playwright, `pip-audit`, `bandit`, `npm audit`, the Docker smoke test and gitleaks. | Any check fails. |
 | `dist` | Checks that the tag equals `v` + the version in `pyproject.toml`, builds the dashboard, runs `uv build` (sdist and wheel) and checks the wheel contains the dashboard. | The version does not match the tag, or the build fails. |
 | `image` | Builds the image for `linux/amd64` with **digest-pinned base images** (build args, see below) and `KEYLADDER_BUILD_SHA` set to the tagged commit (shown by `GET /version`). Pushes it to `ghcr.io/<owner>/keyladder` **by digest only**: no tag points at it yet. | The build fails. |

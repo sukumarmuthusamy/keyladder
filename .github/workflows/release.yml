@@ -1,7 +1,9 @@
 name: Release
 
-# Runs only when a version tag is pushed (git tag -s v0.2.0 && git push origin v0.2.0). See docs/release.md.
+# Runs when a version tag is pushed (git tag -s v0.2.0 && git push origin v0.2.0), or from the Actions tab
+# ("Run workflow" on main, with the tag to create, e.g. v0.2.0). See docs/release.md.
 #
+#   tag       the tag being released; a manual run creates it on the commit it runs on (main's latest)
 #   ci        the full CI workflow (tests, lint, audits, e2e, Docker smoke test, secret scan) on the tag
 #   dist      Python sdist + wheel (with the built dashboard); version must equal the tag
 #   image     container image built from digest-pinned bases and pushed to GHCR *by digest only* (no tag)
@@ -15,6 +17,12 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to create on main's latest commit and release, e.g. v0.2.0 (must be v + the version in pyproject.toml)"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -31,6 +39,50 @@ env:
   UV_IMAGE: ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c
 
 jobs:
+  tag:
+    name: Release tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # a manual run pushes the tag (a tag pushed with GITHUB_TOKEN starts no second run)
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use the pushed tag, or create the requested one
+        id: tag
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "${EVENT}" != "workflow_dispatch" ]; then
+            echo "tag=${REF_NAME}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${REF}" != "refs/heads/main" ]; then
+            echo "::error::run the release from main (this run is on ${REF})"
+            exit 1
+          fi
+          if ! [[ "${INPUT_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]; then
+            echo "::error::'${INPUT_TAG}' is not a version tag like v0.2.0 or v0.2.0rc1"
+            exit 1
+          fi
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)"
+          if [ "v${version}" != "${INPUT_TAG}" ]; then
+            echo "::error::${INPUT_TAG} does not match the version in pyproject.toml (${version})"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/${INPUT_TAG}" > /dev/null; then
+            echo "::error::tag ${INPUT_TAG} already exists"
+            exit 1
+          fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "${INPUT_TAG}" -m "Keyladder ${version}" "${GITHUB_SHA}"
+          git push origin "refs/tags/${INPUT_TAG}"
+          echo "tag=${INPUT_TAG}" >> "$GITHUB_OUTPUT"
+
   ci:
     name: CI on the tag
     uses: ./.github/workflows/ci.yml
@@ -41,6 +93,7 @@ jobs:
 
   dist:
     name: Python sdist and wheel
+    needs: tag
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -52,7 +105,7 @@ jobs:
       - name: Tag matches the project version
         id: version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.tag.outputs.tag }}
         run: |
           version="$(uv version --short)"
           if [ "v${version}" != "${TAG}" ]; then
@@ -212,7 +265,7 @@ jobs:
 
   release:
     name: GitHub Release
-    needs: [dist, image, publish]
+    needs: [tag, dist, image, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -253,7 +306,7 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.tag.outputs.tag }}
           VERSION: ${{ needs.dist.outputs.version }}
         run: |
           prerelease=()

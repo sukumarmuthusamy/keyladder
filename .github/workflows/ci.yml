@@ -11,7 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # github.workflow is the caller's name when release.yml runs this file, so a release started from main
+  # and a normal CI run on main never cancel each other
+  group: ${{ github.workflow }}-ci-${{ github.ref }}
   cancel-in-progress: true
 
 # No job in this workflow uses provider credentials or calls a real provider.
