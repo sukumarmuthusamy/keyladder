@@ -80,6 +80,17 @@ pattern = '(src|srcset|href)="((?:docs|examples)/[^"]+)"'
 replacement = '\1="https://raw.githubusercontent.com/sukumarmuthusamy/keyladder/main/\2"'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# links to top-level files (LICENSE, NOTICE, CONTRIBUTING.md…) in HTML attributes: their GitHub pages
+pattern = 'href="([A-Z][A-Za-z_]*(?:\.md)?)"'
+replacement = 'href="https://github.com/sukumarmuthusamy/keyladder/blob/main/\1"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# Markdown links to folders (a trailing slash): their /tree/ page, without the slash (GitHub answers 400
+# for a folder under /blob/, and for any folder link that ends in a slash)
+pattern = '\]\(((?:docs|evals|benchmarks|examples)/[^)\s]*?)/\)'
+replacement = '](https://github.com/sukumarmuthusamy/keyladder/tree/main/\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 # Markdown links to files and folders in the repository: their GitHub pages
 pattern = '\]\(((?:docs|evals|benchmarks|examples)/[^)\s]*|[A-Z][A-Za-z_]*(?:\.md)?)\)'
 replacement = '](https://github.com/sukumarmuthusamy/keyladder/blob/main/\1)'

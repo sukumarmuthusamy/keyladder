@@ -153,6 +153,26 @@ How it all works in detail: [architecture](docs/architecture.md), [routing](docs
 
 ## Quick start
 
+### Fastest: install the release
+
+The released package already contains the dashboard, so it needs no Node.js. Run it from a folder of its own:
+Keyladder keeps its database and master key in `./data` there.
+
+```bash
+uvx keyladder serve --demo
+```
+
+Or `pip install keyladder` (Python 3.12+), then `keyladder serve --demo`. With Docker:
+
+```bash
+docker run --rm -p 127.0.0.1:8787:8787 -e KEYLADDER_CONTAINER_LOCAL=true -e KEYLADDER_DEMO=true -v keyladder-data:/data ghcr.io/sukumarmuthusamy/keyladder:latest
+```
+
+It prints a one-time setup link. Open it, create your owner account, and go on with
+[step 3](#3-add-your-keys-and-send-a-request).
+
+### From source
+
 You need [uv](https://docs.astral.sh/uv/) (it fetches Python 3.12+ for you) and Node.js 22.12+ to build the
 dashboard, **or** just Docker.
 

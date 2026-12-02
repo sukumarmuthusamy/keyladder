@@ -163,3 +163,20 @@ def test_python_distributions_carry_the_built_dashboard() -> None:
     build = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]
     for target in ("wheel", "sdist"):
         assert "src/keyladder/static/app/**" in build[target]["artifacts"], target
+
+
+def test_pypi_readme_has_no_links_that_only_work_on_github() -> None:
+    """PyPI shows the README with the substitutions from pyproject.toml applied. Relative links break there,
+    and GitHub answers a folder link under /blob/ with 400 (the 0.1.2 page had both)."""
+    import tomllib
+
+    hooks = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["metadata"]["hooks"]
+    text = (ROOT / "README.md").read_text()
+    for sub in hooks["fancy-pypi-readme"]["substitutions"]:
+        text = re.sub(sub["pattern"], sub["replacement"], text)
+    targets = re.findall(r'(?:src|srcset|href)="([^"]+)"', text) + re.findall(r"\]\(([^)\s]+)\)", text)
+    assert targets
+    relative = [t for t in targets if not t.startswith(("https://", "http://", "#", "mailto:"))]
+    assert relative == []
+    folder_links = [t for t in targets if t.startswith("https://github.com/") and t.endswith("/")]
+    assert folder_links == []

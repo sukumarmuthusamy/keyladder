@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- The README's quick start starts with the released package: `uvx keyladder`, `pip install keyladder` or the
+  `ghcr.io/sukumarmuthusamy/keyladder` image, none of which needs Node.js.
+
+### Fixed
+
+- PyPI page: the license badge kept a relative link, and two folder links went to GitHub URLs that answer
+  400. All links on the page are now absolute, and a test applies the PyPI rewrite rules to the README to
+  keep it that way. The PyPI page changes with the next release.
+
 ## [0.1.2] - 2026-12-02
 
 First public release. Pre-1.0: configuration and APIs may still change between minor versions.
