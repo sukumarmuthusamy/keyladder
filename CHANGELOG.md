@@ -6,7 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-First public development version. Nothing has been released yet.
+## [0.1.0] - 2026-12-02
+
+First public release. Pre-1.0: configuration and APIs may still change between minor versions.
 
 ### Added
 
@@ -76,7 +78,6 @@ First public development version. Nothing has been released yet.
 - **Release engineering:** a release workflow for version tags (digest-pinned base images, image pushed
   to GHCR, Trivy scan, SBOM, build-provenance and SBOM attestations, GitHub Release with sdist and
   wheel), a manual PyPI trusted-publishing workflow, a Docker smoke-test job, a gitleaks secret scan, a
-  coverage floor and Dependabot. See [docs/release.md](docs/release.md). These workflows have not run on
-  GitHub yet.
+  coverage floor and Dependabot. See [docs/release.md](docs/release.md).
 - ADR 0011: "verified upstream by the maintainers" (catalog `live_probe` date) is distinct from
   "verified on this install"; amends ADR 0005.

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "keyladder"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "One local address for all your AI API keys: when one free key runs out, Keyladder tries the next, and it never spends money you did not approve."
 dynamic = ["readme"] # README.md with absolute links for PyPI (see the fancy-pypi-readme hook below)
 license = "Apache-2.0"
