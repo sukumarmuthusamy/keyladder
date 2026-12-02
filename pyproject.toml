@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "keyladder"
-version = "0.1.0"
+version = "0.1.1"
 description = "One local address for all your AI API keys: when one free key runs out, Keyladder tries the next, and it never spends money you did not approve."
 dynamic = ["readme"] # README.md with absolute links for PyPI (see the fancy-pypi-readme hook below)
 license = "Apache-2.0"
@@ -87,6 +87,13 @@ replacement = '](https://github.com/sukumarmuthusamy/keyladder/blob/main/\1)'
 [tool.hatch.build.targets.wheel]
 packages = ["src/keyladder"]
 artifacts = ["src/keyladder/static/app/**"]
+
+# The built dashboard is git-ignored, so it must be named here too: `uv build` makes the wheel from the
+# sdist, and a dashboard missing from the sdist is missing from the wheel. Build the dashboard first
+# (web: npm run build). README screenshots and the tour video are not needed to build or run Keyladder.
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/keyladder/static/app/**"]
+exclude = ["docs/images", "docs/media", "web/node_modules"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

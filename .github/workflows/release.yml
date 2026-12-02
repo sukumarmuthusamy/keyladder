@@ -3,8 +3,8 @@ name: Release
 # Runs when a version tag is pushed (git tag -s v0.2.0 && git push origin v0.2.0), or from the Actions tab
 # ("Run workflow" on main, with the tag to create, e.g. v0.2.0). See docs/release.md.
 #
-#   tag       the tag being released; a manual run creates it on the commit it runs on (main's latest)
 #   ci        the full CI workflow (tests, lint, audits, e2e, Docker smoke test, secret scan) on the tag
+#   tag       the tag being released; a manual run creates it, after CI, on the commit it runs on
 #   dist      Python sdist + wheel (with the built dashboard); version must equal the tag
 #   image     container image built from digest-pinned bases and pushed to GHCR *by digest only* (no tag)
 #   scan      Trivy scan of that exact digest; fails on HIGH/CRITICAL vulnerabilities that have a fix
@@ -41,6 +41,7 @@ env:
 jobs:
   tag:
     name: Release tag
+    needs: ci # a manual run creates the tag only after CI passed, so a failed run leaves no stray tag
     runs-on: ubuntu-latest
     permissions:
       contents: write # a manual run pushes the tag (a tag pushed with GITHUB_TOKEN starts no second run)

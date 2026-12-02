@@ -153,3 +153,13 @@ def test_env_example_has_placeholders_only() -> None:
             "KEYLADDER_MASTER_KEY_FILE",
         ):
             assert value in ("",), (key, value)
+
+
+def test_python_distributions_carry_the_built_dashboard() -> None:
+    """The dashboard build is git-ignored, and `uv build` makes the wheel from the sdist: both targets must
+    name it as an artifact, or the published wheel ships without a dashboard (caught by the first release)."""
+    import tomllib
+
+    build = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]
+    for target in ("wheel", "sdist"):
+        assert "src/keyladder/static/app/**" in build[target]["artifacts"], target

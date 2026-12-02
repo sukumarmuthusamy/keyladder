@@ -329,6 +329,22 @@ class TestBackup:
         assert header_a["kdf_info"] == "keyladder:backup-archive-encryption"
         assert decrypt_archive(a, rt.master_key) == decrypt_archive(b, rt.master_key)
 
+    async def test_backups_of_the_same_data_are_identical_whatever_the_wall_clock(
+        self, tmp_path: Path, data_dir: Path, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Zip entries carry the backup's time, not the wall clock (CI once saw two backups 2 s apart)."""
+        import time
+
+        rt = await self._populated(data_dir, clock)
+        a, b = tmp_path / "a.klbak", tmp_path / "b.klbak"
+        await create_backup(rt.engine, rt.sessionmaker, a, clock=clock, master=rt.master_key)
+        later = time.time() + 3600
+        monkeypatch.setattr(time, "time", lambda: later)
+        await create_backup(rt.engine, rt.sessionmaker, b, clock=clock, master=rt.master_key)
+        monkeypatch.undo()
+        await rt.close()
+        assert decrypt_archive(a, rt.master_key) == decrypt_archive(b, rt.master_key)
+
     async def test_legacy_unencrypted_v2_archive_still_restores_with_a_warning(
         self, tmp_path: Path, data_dir: Path, clock: FakeClock, caplog: pytest.LogCaptureFixture
     ) -> None:

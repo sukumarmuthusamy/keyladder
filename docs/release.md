@@ -45,8 +45,8 @@ URLs at build time (`hatch-fancy-pypi-readme`, configured in `pyproject.toml`). 
 
 | Job | What it does | Fails when |
 |---|---|---|
-| `tag` | Uses the pushed tag; a manual run creates the requested tag on the commit it runs on (an annotated tag by `github-actions[bot]`). | A manual run is not on `main`, the tag is not `v` + the `pyproject.toml` version, or the tag exists. |
 | `ci` | Runs all of `ci.yml` on the tag (it is a reusable workflow): ruff, mypy, pytest with the coverage floor, OpenAPI drift, PostgreSQL tests, dashboard lint/type/test/build, Playwright, `pip-audit`, `bandit`, `npm audit`, the Docker smoke test and gitleaks. | Any check fails. |
+| `tag` | Uses the pushed tag; a manual run creates the requested tag on the commit it runs on (an annotated tag by `github-actions[bot]`), only after `ci` passed. | A manual run is not on `main`, the tag is not `v` + the `pyproject.toml` version, or the tag exists. |
 | `dist` | Checks that the tag equals `v` + the version in `pyproject.toml`, builds the dashboard, runs `uv build` (sdist and wheel) and checks the wheel contains the dashboard. | The version does not match the tag, or the build fails. |
 | `image` | Builds the image for `linux/amd64` with **digest-pinned base images** (build args, see below) and `KEYLADDER_BUILD_SHA` set to the tagged commit (shown by `GET /version`). Pushes it to `ghcr.io/<owner>/keyladder` **by digest only**: no tag points at it yet. | The build fails. |
 | `scan` | Trivy scans that exact digest (OS packages and Python libraries). Runs with a read-only token. | Any HIGH or CRITICAL vulnerability that has a fixed version. Unfixed ones are reported, not fatal. |

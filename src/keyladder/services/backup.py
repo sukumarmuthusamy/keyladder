@@ -373,6 +373,15 @@ def _remove(path: Path) -> None:
     path.unlink(missing_ok=True)
 
 
+def _member(name: str, when: datetime) -> zipfile.ZipInfo:
+    """A zip entry stamped with the backup's own time, not the wall clock at the moment it is written, so
+    two backups of the same data are byte-identical (zip times have 2-second resolution)."""
+    info = zipfile.ZipInfo(name, date_time=when.timetuple()[:6])
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o600 << 16
+    return info
+
+
 async def _write_zip(
     engine: AsyncEngine,
     maker: async_sessionmaker[AsyncSession],
@@ -386,6 +395,7 @@ async def _write_zip(
     manifest_tables: dict[str, Any] = {}
     counts: dict[str, int] = {}
     kek_id: str | None = None
+    created = clock.now()
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         async with maker() as session:
             conn = await session.connection(
@@ -398,7 +408,7 @@ async def _write_zip(
                 pk = list(table.primary_key.columns)
                 rows = (await conn.execute(select(table).order_by(*pk))).mappings().all()
                 digest = hashlib.sha256()
-                with archive.open(f"tables/{table.name}.jsonl", "w") as member:
+                with archive.open(_member(f"tables/{table.name}.jsonl", created), "w") as member:
                     for row in rows:
                         line = (
                             json.dumps(
@@ -419,7 +429,6 @@ async def _write_zip(
                     "columns": kinds,
                 }
             await session.rollback()
-        created = clock.now()
         manifest = {
             "format": FORMAT,
             "format_version": FORMAT_VERSION,
@@ -433,7 +442,7 @@ async def _write_zip(
             "note": "Provider secrets are encrypted. The master key is NOT included in this backup.",
         }
         sealed = seal_manifest(manifest, master)
-        archive.writestr("manifest.json", json.dumps(sealed, indent=2, sort_keys=True))
+        archive.writestr(_member("manifest.json", created), json.dumps(sealed, indent=2, sort_keys=True))
     return kek_id, counts, created
 
 
