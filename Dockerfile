@@ -53,6 +53,11 @@ FROM ${PYTHON_IMAGE} AS runtime
 LABEL org.opencontainers.image.title="Keyladder" \
       org.opencontainers.image.description="Local-first LLM gateway" \
       org.opencontainers.image.licenses="Apache-2.0"
+# Debian security fixes published after the base image was built (the release's Trivy scan fails on any
+# fixable HIGH/CRITICAL vulnerability). No new packages are installed.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 keyladder \
     && useradd --system --uid 10001 --gid keyladder --home-dir /data --no-create-home \
        --shell /usr/sbin/nologin keyladder \

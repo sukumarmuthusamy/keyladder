@@ -25,7 +25,7 @@ URLs at build time (`hatch-fancy-pypi-readme`, configured in `pyproject.toml`). 
      if it is missing.
 4. **Merge, then tag the merge commit.** Either click **Actions → Release → Run workflow**, keep the branch
    on `main` and enter the tag (`v0.2.0`): the workflow checks it equals `v` + the version in
-   `pyproject.toml`, creates it on `main`'s latest commit and releases it. Or tag locally and push the tag:
+   `pyproject.toml`, builds, tests and scans `main`'s latest commit, and creates the tag with the release. Or tag locally and push the tag:
 
    ```bash
    git switch main && git pull --ff-only
@@ -46,7 +46,7 @@ URLs at build time (`hatch-fancy-pypi-readme`, configured in `pyproject.toml`). 
 | Job | What it does | Fails when |
 |---|---|---|
 | `ci` | Runs all of `ci.yml` on the tag (it is a reusable workflow): ruff, mypy, pytest with the coverage floor, OpenAPI drift, PostgreSQL tests, dashboard lint/type/test/build, Playwright, `pip-audit`, `bandit`, `npm audit`, the Docker smoke test and gitleaks. | Any check fails. |
-| `tag` | Uses the pushed tag; a manual run creates the requested tag on the commit it runs on (an annotated tag by `github-actions[bot]`), only after `ci` passed. | A manual run is not on `main`, the tag is not `v` + the `pyproject.toml` version, or the tag exists. |
+| `tag` | Uses the pushed tag; a manual run checks the requested tag; the `release` job creates it on the tested commit, together with the GitHub Release, so a failed run leaves no tag. | A manual run is not on `main`, the tag is not `v` + the `pyproject.toml` version, or the tag exists. |
 | `dist` | Checks that the tag equals `v` + the version in `pyproject.toml`, builds the dashboard, runs `uv build` (sdist and wheel) and checks the wheel contains the dashboard. | The version does not match the tag, or the build fails. |
 | `image` | Builds the image for `linux/amd64` with **digest-pinned base images** (build args, see below) and `KEYLADDER_BUILD_SHA` set to the tagged commit (shown by `GET /version`). Pushes it to `ghcr.io/<owner>/keyladder` **by digest only**: no tag points at it yet. | The build fails. |
 | `scan` | Trivy scans that exact digest (OS packages and Python libraries). Runs with a read-only token. | Any HIGH or CRITICAL vulnerability that has a fixed version. Unfixed ones are reported, not fatal. |

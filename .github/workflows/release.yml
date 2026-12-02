@@ -4,7 +4,7 @@ name: Release
 # ("Run workflow" on main, with the tag to create, e.g. v0.2.0). See docs/release.md.
 #
 #   ci        the full CI workflow (tests, lint, audits, e2e, Docker smoke test, secret scan) on the tag
-#   tag       the tag being released; a manual run creates it, after CI, on the commit it runs on
+#   tag       the tag being released; a manual run checks it (the release job creates it, last)
 #   dist      Python sdist + wheel (with the built dashboard); version must equal the tag
 #   image     container image built from digest-pinned bases and pushed to GHCR *by digest only* (no tag)
 #   scan      Trivy scan of that exact digest; fails on HIGH/CRITICAL vulnerabilities that have a fix
@@ -41,16 +41,15 @@ env:
 jobs:
   tag:
     name: Release tag
-    needs: ci # a manual run creates the tag only after CI passed, so a failed run leaves no stray tag
     runs-on: ubuntu-latest
     timeout-minutes: 5 # a hung step (a stuck download) fails instead of running for hours
     permissions:
-      contents: write # a manual run pushes the tag (a tag pushed with GITHUB_TOKEN starts no second run)
+      contents: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Use the pushed tag, or create the requested one
+      - name: Use the pushed tag, or check the requested one
         id: tag
         env:
           EVENT: ${{ github.event_name }}
@@ -79,10 +78,8 @@ jobs:
             echo "::error::tag ${INPUT_TAG} already exists"
             exit 1
           fi
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            tag -a "${INPUT_TAG}" -m "Keyladder ${version}" "${GITHUB_SHA}"
-          git push origin "refs/tags/${INPUT_TAG}"
+          # The release job creates the tag on this commit, together with the GitHub Release, as the very last
+          # step: a run that fails earlier (tests, build, scan) leaves no tag behind.
           echo "tag=${INPUT_TAG}" >> "$GITHUB_OUTPUT"
 
   ci:
@@ -315,8 +312,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.tag.outputs.tag }}
           VERSION: ${{ needs.dist.outputs.version }}
+          EVENT: ${{ github.event_name }}
         run: |
           prerelease=()
           if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then prerelease=(--prerelease); fi
-          gh release create "${TAG}" dist/* sbom/*.spdx.json \
-            --verify-tag --title "Keyladder ${VERSION}" --notes-file notes.md "${prerelease[@]}"
+          if [ "${EVENT}" = "workflow_dispatch" ]; then
+            # manual run: create the tag here, on the tested commit (a tag made with GITHUB_TOKEN starts no run)
+            tag_args=(--target "${GITHUB_SHA}")
+          else
+            tag_args=(--verify-tag)
+          fi
+          gh release create "${TAG}" dist/* sbom/*.spdx.json "${tag_args[@]}" \
+            --title "Keyladder ${VERSION}" --notes-file notes.md "${prerelease[@]}"

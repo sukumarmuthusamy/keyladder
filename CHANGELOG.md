@@ -6,13 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-12-02
+## [0.1.2] - 2026-12-02
 
 First public release. Pre-1.0: configuration and APIs may still change between minor versions.
 
-The `v0.1.0` tag was never released: its release run stopped before publishing anything, because the
-wheel it built had no dashboard (the built dashboard was missing from the sdist the wheel is made from).
-0.1.1 fixes that, and makes backups of the same data byte-identical (zip entries carry the backup's time).
+The `v0.1.0` and `v0.1.1` tags were never released: the release checks stopped both before anything was
+published. 0.1.0's wheel had no dashboard (the built dashboard was missing from the sdist the wheel is made
+from). 0.1.1's image failed the vulnerability scan on Debian packages that had fixes. 0.1.2 fixes both: the
+image now applies Debian security updates. It also makes backups of the same data byte-identical (zip
+entries carry the backup's time), and a manual release creates its tag only when it succeeds.
 
 ### Added
 
