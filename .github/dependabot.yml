@@ -27,6 +27,18 @@ updates:
       day: monday
     open-pull-requests-limit: 10
     labels: [dependencies, javascript]
+    ignore:
+      # The dashboard builds and runs on Node 22 (Dockerfile, CI); its types follow the runtime's major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Held until the toolchain supports them (checked 2026-12-02): typescript-eslint 8 supports
+      # TypeScript <6.1, and eslint-plugin-jsx-a11y 6 supports ESLint <=9. Remove these when they do.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
     groups:
       web-security:
         applies-to: security-updates
