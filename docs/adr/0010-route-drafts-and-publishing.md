@@ -1,6 +1,6 @@
 # ADR 0010: Route drafts, gated publishing and the agent presets
 
-Status: accepted (2026-11-30)
+Status: accepted (2026-11-30); amended 2026-12-02 (every check required unless waived)
 
 ## Context
 A route change took effect the moment it was saved: `PATCH /admin/api/routes/{id}` with a new `config`
@@ -20,12 +20,16 @@ an unsaved configuration, and (m14) that the blueprint's "deep" and "exact" prof
 - **Publishing.** `POST /routes/{id}/publish` requires a non-empty comment. It validates the draft fully,
   then runs a synthetic check set through the simulator's planning path (same snapshot, same
   `prepare_routing`/`plan()`): plain chat, tool calling, strict JSON schema and streaming chat, each a real
-  chat-completions body. Publishing passes when **at least one** check finds an eligible candidate; every
-  check is reported with its eligible candidates or a summary of rejection reason codes, and `422
-  publish_checks_failed` carries all of them. We chose "at least one" rather than "all" because many valid
-  routes are deliberately narrow (a text-only free ladder has no tool-capable model; an embeddings route
-  serves no chat), while a draft that routes nothing at all is almost always a mistake (a typo in a provider
-  or model name, a filter nobody satisfies). Checks judge the configuration, not the moment: cooldowns, open
+  chat-completions body. Publishing passes only when **every** check finds an eligible candidate, except
+  the checks the publisher names in `waive`; at least one check must stay required and pass. Every check is
+  reported with its eligible candidates or a summary of rejection reason codes, `422
+  publish_checks_failed` carries all of them, and the audit entry records the waived checks. The first
+  version of this decision passed a draft when *any* check passed. The owner chose the stricter rule on
+  2026-12-02: a draft that quietly loses tool calling or strict JSON is a regression for the clients that
+  rely on it, and it should take a deliberate, recorded choice to publish one. The waiver exists because
+  many valid routes are narrow on purpose (a text-only free ladder has no tool-capable model), and without
+  it they could only be published from the command line. A draft that routes nothing at all is refused
+  whatever is waived. Checks judge the configuration, not the moment: cooldowns, open
   circuits, exhausted limits and the kill switch are ignored, and so are project-scoped credential
   restrictions unless the caller names a `project_id`. Admission is not checked (limits are transient). The
   publish creates a new immutable version, makes it current, clears the draft and bumps the configuration
@@ -52,6 +56,6 @@ an unsaved configuration, and (m14) that the blueprint's "deep" and "exact" prof
 Owners can stage and dry-run a change without risk, and a publish that would route nothing is caught
 before it reaches clients. The guarantee is only as strong as the path used: scripts that `PATCH` or
 `apply` bypass the synthetic checks by design, which is documented in `docs/api.md` and
-`docs/configuration.md`. A route whose checks pass only for some request shapes publishes with the failing
-checks reported, so the owner still has to read them. Each response carries `x-keyladder-route-version`, so
+`docs/configuration.md`. A route that cannot serve some request shapes publishes only with those checks waived,
+by name, in the audit log. Each response carries `x-keyladder-route-version`, so
 clients and traces show which published version served a request.

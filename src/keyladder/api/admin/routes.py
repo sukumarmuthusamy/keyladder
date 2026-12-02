@@ -9,7 +9,7 @@ required) turns it into a new current version only if it validates and the synth
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
@@ -74,15 +74,24 @@ class DraftIn(StrictModel):
     comment: str = Field(default="", max_length=500, description="a working note kept with the draft")
 
 
+CheckName = Literal["chat", "tools", "strict_json", "stream"]
+_WAIVE_HELP = (
+    "synthetic checks not to require, for a route that is narrow on purpose (for example `tools` for a "
+    "text-only ladder); at least one check must stay required, and the waiver is recorded in the audit log"
+)
+
+
 class PublishIn(StrictModel):
     comment: str = Field(min_length=1, max_length=500, description="required: why this version exists")
     project_id: str | None = Field(
         default=None, description="run the synthetic checks as this project (its credential restrictions)"
     )
+    waive: list[CheckName] = Field(default_factory=list, max_length=3, description=_WAIVE_HELP)
 
 
 class CheckIn(StrictModel):
     project_id: str | None = None
+    waive: list[CheckName] = Field(default_factory=list, max_length=3, description=_WAIVE_HELP)
 
 
 class DraftValidation(BaseModel):
@@ -108,6 +117,7 @@ class PublishCheck(BaseModel):
     deferred: list[str] = Field(description="eligible by configuration, unavailable right now (transient)")
     reasons: dict[str, int] = Field(description="rejection reason codes and how many candidates had each")
     notes: list[str]
+    waived: bool = Field(default=False, description="not required for this publish (see `waive`)")
 
 
 class PublishCheckResult(BaseModel):
@@ -303,6 +313,7 @@ async def check_draft(
         config=draft,
         now=ctx.clock.now(),
         project_id=body.project_id,
+        waive=body.waive,
         **_health_policy(request),
     )
     return PublishCheckResult.model_validate(report.as_dict())
@@ -315,10 +326,10 @@ async def publish_draft(
     """Publish the draft as a new version (it becomes current; the config version is bumped).
 
     Refused with ``409`` when there is no draft or it equals the published config, ``400`` when it does not
-    validate, and ``422 publish_checks_failed`` (``error.details`` = every check) when no synthetic check
-    finds an eligible candidate."""
+    validate, and ``422 publish_checks_failed`` (``error.details`` = every check) when a required synthetic
+    check finds no eligible candidate. Every check is required unless named in ``waive``."""
     row = await get_or_404(db, Route, route_id, "route")
-    name, draft = row.name, row.draft_config
+    name, draft, current_id = row.name, row.draft_config, row.current_version_id
     await db.rollback()
     if draft is None:
         raise conflict("the route has no draft to publish")
@@ -328,10 +339,17 @@ async def publish_draft(
         config=draft,
         now=ctx.clock.now(),
         project_id=body.project_id,
+        waive=body.waive,
         **_health_policy(request),
     )
     if not report.valid:
         raise invalid(report.message, param="draft")
+    # say "nothing changed" before "checks failed": an unchanged draft needs no waivers, just a discard
+    published = await db.get(RouteVersion, current_id) if current_id else None
+    unchanged = published.version if published is not None and published.config == report.config else None
+    await db.rollback()
+    if unchanged is not None:
+        raise conflict(f"the draft is identical to the published version v{unchanged}; discard it instead")
     if not report.ok:
         raise GatewayError(
             ErrorCode.publish_checks_failed,
@@ -370,6 +388,7 @@ async def publish_draft(
                 "version": version.version,
                 "comment": body.comment,
                 "checks": {c.name: c.ok for c in report.checks},
+                "waived": sorted(c.name for c in report.checks if c.waived),
             },
         )
         return await _out(db, row)

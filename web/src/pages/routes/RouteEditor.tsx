@@ -18,7 +18,7 @@ import {
   useProjects,
   useProviders,
 } from '@/api/queries';
-import type { PublishCheck, Route } from '@/api/types';
+import type { PublishCheck, PublishIn, Route } from '@/api/types';
 import type { RouteConfig, RouteTarget, SimulateResult } from '@/api/untyped';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -470,10 +470,14 @@ function PublishDialog({
   onPublished: () => void;
 }) {
   const [comment, setComment] = useState('');
+  // checks the owner chose not to require for this route (a narrow route on purpose); sent as `waive`
+  const [waive, setWaive] = useState<PublishCheck['name'][]>([]);
   const m = useApiMutation(
     async (c: string) => {
       await prepare();
-      return publishRoute(route.id, { comment: c });
+      const body: PublishIn = { comment: c };
+      if (waive.length) body.waive = waive as NonNullable<PublishIn['waive']>;
+      return publishRoute(route.id, body);
     },
     {
       invalidate: [qk.routes, qk.routeVersions(route.id)],
@@ -482,6 +486,9 @@ function PublishDialog({
     },
   );
   const checks = checksFrom(m.error);
+  const routesNothing = checks.length > 0 && checks.every((c) => !c.ok);
+  const toggle = (name: string, on: boolean) =>
+    setWaive((w) => (on ? [...w.filter((x) => x !== name), name] : w.filter((x) => x !== name)));
   function submit(e: SubmitEvent) {
     e.preventDefault();
     if (!comment.trim()) return;
@@ -497,7 +504,7 @@ function PublishDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={`Publish ${route.name}?`}
-      description="Saves the draft, then the gateway validates it and runs synthetic checks (plain chat, tools, strict JSON, stream). If at least one finds an eligible candidate, the draft becomes the live version immediately. Rollback stays available."
+      description="Saves the draft, then the gateway validates it and runs four synthetic checks (plain chat, tool calling, strict JSON, streaming). If every check finds an eligible model, the draft becomes the live version immediately. Rollback stays available."
       size="md"
     >
       <form onSubmit={submit} className={styles.form} noValidate>
@@ -507,16 +514,44 @@ function PublishDialog({
         {checks.length ? (
           <div className={styles.stackSm}>
             <p>
-              <strong>Publish refused: no check found an eligible candidate.</strong>
+              <strong>
+                {routesNothing
+                  ? 'Publish refused: the draft routes nothing. No check found an eligible model.'
+                  : 'Publish refused: some checks found no eligible model.'}
+              </strong>
             </p>
+            {routesNothing ? null : (
+              <p className={styles.muted}>
+                If this route is not meant to handle a failing request type (for example, it has
+                only text models, so no tool calling), tick it to stop requiring it, then publish
+                again. The choice is recorded in the audit log.
+              </p>
+            )}
             <ul className={styles.list}>
               {checks.map((c) => (
                 <li key={c.name} className={styles.listItem}>
-                  <Badge tone={c.ok ? 'success' : 'danger'}>{c.description}</Badge>
+                  <Badge tone={c.ok ? 'success' : c.waived ? 'neutral' : 'danger'}>
+                    {c.description}
+                  </Badge>
                   <span className={styles.grow}>{c.message}</span>
                 </li>
               ))}
             </ul>
+            {routesNothing ? null : (
+              <fieldset className={styles.fieldset}>
+                <legend>Not required for this route</legend>
+                {checks
+                  .filter((c) => !c.ok)
+                  .map((c) => (
+                    <Checkbox
+                      key={c.name}
+                      label={`Don't require ${c.description}`}
+                      checked={waive.includes(c.name)}
+                      onChange={(e) => toggle(c.name, e.target.checked)}
+                    />
+                  ))}
+              </fieldset>
+            )}
           </div>
         ) : m.error ? (
           <RejectedConfig error={m.error} />

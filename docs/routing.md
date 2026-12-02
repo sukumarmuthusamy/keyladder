@@ -202,8 +202,10 @@ Every strategy is deterministic for a given snapshot, `seed` and counter.
 Owner routes are versioned. In the dashboard you edit a **draft**, which never affects traffic, compare
 it with the published version, dry-run it with "Simulate draft" (`POST /admin/api/simulate` with
 `route_config`), and publish it with a comment. Publishing validates the draft and runs synthetic checks
-(plain chat, tools, strict JSON, stream); it is refused when none finds an eligible candidate, and each
-check says why. Rollback points the route at any earlier version. `keyladder apply`, `POST /routes` and
+(plain chat, tools, strict JSON, stream). Every check must find an eligible candidate, and each says why
+when it does not. A route that is narrow on purpose (say, text-only models with no tool calling) can be
+published with the checks it cannot pass waived; the waiver is recorded in the audit log, and a draft that
+routes nothing is refused whatever is waived. Rollback points the route at any earlier version. `keyladder apply`, `POST /routes` and
 `PATCH /routes/{id}` with `config` publish directly. Details in [api.md](api.md) and
 [ADR 0010](adr/0010-route-drafts-and-publishing.md).
 

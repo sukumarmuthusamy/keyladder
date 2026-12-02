@@ -1,9 +1,11 @@
 """Route draft publishing: validation plus a synthetic check set (ADR 0010).
 
-A draft is published only if it validates and the routing simulator's planning path finds at least one
-eligible candidate for at least one of a few representative requests (plain chat, tools, strict JSON,
-stream). Every check reports its outcome, so a check that finds nothing says why (the rejection reason
-codes of ``docs/routing.md``).
+A draft is published only if it validates and the routing simulator's planning path finds an eligible
+candidate for every one of four representative requests (plain chat, tools, strict JSON, stream). A route
+that is narrow on purpose (a text-only ladder has no tool-capable model) can publish with the checks it
+cannot pass *waived* by name; at least one check must still pass, and the waiver is recorded in the audit
+log. Every check reports its outcome, so a check that finds nothing says why (the rejection reason codes of
+``docs/routing.md``).
 
 The checks judge the *configuration*, not the moment: reasons caused by transient state (cooldowns,
 open circuits, exhausted limits) and the kill switch are ignored, and so are project-scoped credential
@@ -13,13 +15,14 @@ never write the ledger.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from keyladder.errors import GatewayError
+from keyladder.errors import GatewayError, invalid
 from keyladder.routing.config import RouteConfig, parse_route_config
 from keyladder.routing.engine import TRANSIENT_REASONS, RoutePlan
 from keyladder.routing.health import DEFAULT_POLICY, HealthPolicy
@@ -69,6 +72,9 @@ CHECKS: tuple[tuple[str, str, dict[str, Any]], ...] = (
     ("stream", "streaming chat", {"messages": [_USER], "stream": True, "max_tokens": 256}),
 )
 
+#: The check names, in order (what ``waive`` accepts).
+CHECK_NAMES: tuple[str, ...] = tuple(name for name, _, _ in CHECKS)
+
 #: The synthetic principal used when no project is named (no key or project restrictions).
 _CHECK_PROJECT = "publish-check"
 
@@ -84,6 +90,8 @@ class CheckResult:
     deferred: tuple[str, ...] = ()
     reasons: dict[str, int] = field(default_factory=dict)
     notes: tuple[str, ...] = ()
+    #: the publisher chose not to require this check (it may still pass)
+    waived: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -95,6 +103,7 @@ class CheckResult:
             "deferred": list(self.deferred),
             "reasons": dict(self.reasons),
             "notes": list(self.notes),
+            "waived": self.waived,
         }
 
 
@@ -160,8 +169,20 @@ async def run_publish_checks(
     now: datetime,
     project_id: str | None = None,
     health_policy: HealthPolicy = DEFAULT_POLICY,
+    waive: Iterable[str] = (),
 ) -> PublishReport:
-    """Validate ``config`` and run the synthetic check set for route ``route_name``."""
+    """Validate ``config`` and run the synthetic check set for route ``route_name``.
+
+    ``ok`` means every check passed, except the ones named in ``waive``; at least one must pass either way.
+    """
+    waived = frozenset(waive)
+    unknown = sorted(waived - set(CHECK_NAMES))
+    if unknown:
+        raise invalid(
+            f"unknown check(s) to waive: {', '.join(unknown)}; known: {', '.join(CHECK_NAMES)}", param="waive"
+        )
+    if waived >= set(CHECK_NAMES):
+        raise invalid("at least one check must stay required", param="waive")
     if config is None:
         return PublishReport(valid=False, ok=False, message="the route has no draft", error="no draft")
     try:
@@ -210,18 +231,26 @@ async def run_publish_checks(
             request_id=f"req_publish_check_{i}",
             health_policy=health_policy,
         )
-        results.append(_summarise(name, description, prepared.plan, frozenset(ignorable)))
+        result = _summarise(name, description, prepared.plan, frozenset(ignorable))
+        results.append(replace(result, waived=name in waived))
     passed = [c.name for c in results if c.ok]
-    if passed:
-        failed = [c.name for c in results if not c.ok]
-        message = f"checks passed: {', '.join(passed)}" + (
-            f"; no candidate for: {', '.join(failed)} (see each check)" if failed else ""
+    failing = [c.name for c in results if not c.ok and not c.waived]
+    skipped = [c.name for c in results if not c.ok and c.waived]
+    if not passed:
+        ok = False
+        message = "no synthetic check found an eligible candidate; the draft would route nothing"
+    elif failing:
+        ok = False
+        message = (
+            f"no eligible candidate for: {', '.join(failing)} (see each check); if the route is meant "
+            f"not to serve these, waive them"
         )
     else:
-        message = "no synthetic check found an eligible candidate; the draft would route nothing"
-    return PublishReport(
-        valid=True, ok=bool(passed), message=message, checks=tuple(results), config=normalised
-    )
+        ok = True
+        message = f"checks passed: {', '.join(passed)}" + (
+            f"; waived: {', '.join(skipped)}" if skipped else ""
+        )
+    return PublishReport(valid=True, ok=ok, message=message, checks=tuple(results), config=normalised)
 
 
-__all__ = ["CHECKS", "CheckResult", "PublishReport", "run_publish_checks"]
+__all__ = ["CHECKS", "CHECK_NAMES", "CheckResult", "PublishReport", "run_publish_checks"]

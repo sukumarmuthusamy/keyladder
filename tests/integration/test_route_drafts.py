@@ -115,19 +115,38 @@ async def test_publish_refuses_invalid_and_unroutable_drafts(ladder: Harness) ->
     assert route["current_version"]["version"] == 1 and route["draft"]["config"] == gemini_tools
     assert await _served_by(h, "coder") == ("gemini", "1")
 
-    # one passing check is enough; the failing ones are reported
+    # every check is required: three passing checks are not enough
     nvidia = {"targets": [{"provider": "nvidia"}]}
     await _put(admin, f"/admin/api/routes/{rid}/draft", {"config": nvidia})
     report = (await admin.post(f"/admin/api/routes/{rid}/draft/check", json={})).json()
-    assert report["valid"] and report["ok"]
+    assert report["valid"] and not report["ok"]
+    assert "strict_json" in report["message"] and "waive" in report["message"]
     by_name = {c["name"]: c for c in report["checks"]}
     assert by_name["chat"]["ok"] and by_name["tools"]["ok"] and by_name["stream"]["ok"]
-    assert not by_name["strict_json"]["ok"]
+    assert not by_name["strict_json"]["ok"] and not by_name["strict_json"]["waived"]
     assert by_name["strict_json"]["reasons"] == {
         "missing_capability:json_schema": 1,  # nvidia/mock-text: unsupported
         "capability_unknown:json_schema": 1,  # nvidia/mock-tools: not stated
     }
-    assert (await admin.post(publish, json={"comment": "nvidia"})).status_code == 200
+    r = await admin.post(publish, json={"comment": "nvidia"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "publish_checks_failed"
+
+    # a route that is narrow on purpose waives the check it cannot pass, by name
+    waived = await admin.post(f"/admin/api/routes/{rid}/draft/check", json={"waive": ["strict_json"]})
+    assert waived.json()["ok"] and "waived: strict_json" in waived.json()["message"]
+    assert {c["name"]: c["waived"] for c in waived.json()["checks"]}["strict_json"] is True
+    # waiving everything, or a check that does not exist, is refused
+    everything = {"comment": "x", "waive": ["chat", "tools", "strict_json", "stream"]}
+    assert (await admin.post(publish, json=everything)).status_code == 400
+    assert (await admin.post(publish, json={"comment": "x", "waive": ["nope"]})).status_code == 400
+    # waivers never rescue a draft that routes nothing
+    r = await admin.post(f"/admin/api/routes/{rid}/draft/check", json={"waive": ["tools", "strict_json"]})
+    assert r.json()["ok"]  # nvidia still serves chat and stream
+    pub = await admin.post(publish, json={"comment": "nvidia: no JSON schema", "waive": ["strict_json"]})
+    assert pub.status_code == 200, pub.text
+    audit = (await admin.get("/admin/api/audit?action=route.publish")).json()
+    entries = audit["items"] if isinstance(audit, dict) else audit
+    assert any(e["details"].get("waived") == ["strict_json"] for e in entries)
 
     # identical to the published config: nothing to publish
     await _put(admin, f"/admin/api/routes/{rid}/draft", {"config": nvidia})

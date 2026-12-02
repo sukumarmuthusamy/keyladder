@@ -1096,8 +1096,8 @@ export interface paths {
          * @description Publish the draft as a new version (it becomes current; the config version is bumped).
          *
          *     Refused with ``409`` when there is no draft or it equals the published config, ``400`` when it does not
-         *     validate, and ``422 publish_checks_failed`` (``error.details`` = every check) when no synthetic check
-         *     finds an eligible candidate.
+         *     validate, and ``422 publish_checks_failed`` (``error.details`` = every check) when a required synthetic
+         *     check finds no eligible candidate. Every check is required unless named in ``waive``.
          */
         post: operations["publish_draft_admin_api_routes__route_id__publish_post"];
         delete?: never;
@@ -1805,6 +1805,11 @@ export interface components {
         CheckIn: {
             /** Project Id */
             project_id?: string | null;
+            /**
+             * Waive
+             * @description synthetic checks not to require, for a route that is narrow on purpose (for example `tools` for a text-only ladder); at least one check must stay required, and the waiver is recorded in the audit log
+             */
+            waive?: ("chat" | "tools" | "strict_json" | "stream")[];
         };
         /** CredentialCreate */
         CredentialCreate: {
@@ -3655,6 +3660,12 @@ export interface components {
             reasons: {
                 [key: string]: number;
             };
+            /**
+             * Waived
+             * @description not required for this publish (see `waive`)
+             * @default false
+             */
+            waived?: boolean;
         };
         /** PublishCheckResult */
         PublishCheckResult: {
@@ -3681,6 +3692,11 @@ export interface components {
              * @description run the synthetic checks as this project (its credential restrictions)
              */
             project_id?: string | null;
+            /**
+             * Waive
+             * @description synthetic checks not to require, for a route that is narrow on purpose (for example `tools` for a text-only ladder); at least one check must stay required, and the waiver is recorded in the audit log
+             */
+            waive?: ("chat" | "tools" | "strict_json" | "stream")[];
         };
         /** PurgeOut */
         PurgeOut: {

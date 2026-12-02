@@ -166,11 +166,74 @@ describe('Routes: drafts and publishing (ADR 0010)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Publish coder?' });
     await user.type(within(dialog).getByRole('textbox', { name: /comment/i }), 'x');
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
-    expect(
-      await within(dialog).findByText(/no check found an eligible candidate/i),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText(/the draft routes nothing/i)).toBeInTheDocument();
     expect(within(dialog).getByText('tool calling')).toBeInTheDocument();
     expect(within(dialog).getAllByText(/missing_capability:tools/)).toHaveLength(2);
+    // nothing to waive when no check passes: the draft is simply wrong
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('publishes a narrow route only after the owner waives the check it cannot pass', async () => {
+    const r = route();
+    const check = (name: string, description: string, ok: boolean) => ({
+      name,
+      description,
+      ok,
+      message: ok
+        ? '1 eligible candidate(s); first: groq/llama'
+        : 'no eligible candidate: 1x missing_capability:tools',
+      eligible: [],
+      deferred: [],
+      reasons: {},
+      notes: [],
+      waived: false,
+    });
+    let attempt = 0;
+    const { user, fetchMock } = renderApp(
+      '/routes',
+      fakeGateway({
+        '/admin/api/routes': page([r]),
+        '/admin/api/projects': page([project]),
+        '/admin/api/routes/r1/draft': r,
+        '/admin/api/routes/r1/publish': () => {
+          attempt += 1;
+          if (attempt > 1) return jsonResponse(200, { ...r, draft: null });
+          return jsonResponse(422, {
+            error: {
+              code: 'publish_checks_failed',
+              message: 'publish refused',
+              retryable: false,
+              details: [
+                check('chat', 'plain chat', true),
+                check('tools', 'tool calling', false),
+                check('strict_json', 'strict JSON schema output', true),
+                check('stream', 'streaming chat', true),
+              ],
+            },
+          });
+        },
+      }),
+    );
+    const drawer = await openDraft(user);
+    await user.click(within(drawer).getByRole('button', { name: 'Publish…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Publish coder?' });
+    await user.type(within(dialog).getByRole('textbox', { name: /comment/i }), 'text only');
+    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    expect(
+      await within(dialog).findByText(/some checks found no eligible model/i),
+    ).toBeInTheDocument();
+    // only the failing check can be waived
+    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
+    await user.click(within(dialog).getByRole('checkbox', { name: "Don't require tool calling" }));
+    await expectNoAxeViolations(document.body);
+    await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await waitFor(() =>
+      expect(calls(fetchMock, '/admin/api/routes/r1/publish', 'POST')).toHaveLength(2),
+    );
+    expect(body(calls(fetchMock, '/admin/api/routes/r1/publish', 'POST')[1])).toEqual({
+      comment: 'text only',
+      waive: ['tools'],
+    });
   });
 
   it('lists the reasoning and exact presets', async () => {

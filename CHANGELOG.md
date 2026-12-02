@@ -28,7 +28,9 @@ First public development version. Nothing has been released yet.
   - Routing configuration is cached per process behind a database config version, so changes still apply
     on the next request in every process.
   - Route drafts: edit, compare with the published version, dry-run ("Simulate draft") and publish with a
-    required comment and passing synthetic checks (ADR 0010). `keyladder apply` still publishes directly.
+    required comment. All four synthetic checks (plain chat, tool calling, strict JSON, streaming) must pass;
+    a route that is narrow on purpose can waive the ones it cannot pass, and the waiver is audited
+    (ADR 0010). `keyladder apply` still publishes directly.
   - `reasoning` and `exact` presets, `filters.require_capabilities`, and a per-request cost ceiling
     (`max_cost_micro_usd`) on routes and virtual keys.
   - Virtual keys can be scoped to endpoints (`allowed_endpoints`).

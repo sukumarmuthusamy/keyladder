@@ -845,6 +845,21 @@
               }
             ],
             "title": "Project Id"
+          },
+          "waive": {
+            "description": "synthetic checks not to require, for a route that is narrow on purpose (for example `tools` for a text-only ladder); at least one check must stay required, and the waiver is recorded in the audit log",
+            "items": {
+              "enum": [
+                "chat",
+                "tools",
+                "strict_json",
+                "stream"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Waive",
+            "type": "array"
           }
         },
         "title": "CheckIn",
@@ -6612,6 +6627,12 @@
             "description": "rejection reason codes and how many candidates had each",
             "title": "Reasons",
             "type": "object"
+          },
+          "waived": {
+            "default": false,
+            "description": "not required for this publish (see `waive`)",
+            "title": "Waived",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6690,6 +6711,21 @@
             ],
             "description": "run the synthetic checks as this project (its credential restrictions)",
             "title": "Project Id"
+          },
+          "waive": {
+            "description": "synthetic checks not to require, for a route that is narrow on purpose (for example `tools` for a text-only ladder); at least one check must stay required, and the waiver is recorded in the audit log",
+            "items": {
+              "enum": [
+                "chat",
+                "tools",
+                "strict_json",
+                "stream"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Waive",
+            "type": "array"
           }
         },
         "required": [
@@ -13156,7 +13192,7 @@
     },
     "/admin/api/routes/{route_id}/publish": {
       "post": {
-        "description": "Publish the draft as a new version (it becomes current; the config version is bumped).\n\nRefused with ``409`` when there is no draft or it equals the published config, ``400`` when it does not\nvalidate, and ``422 publish_checks_failed`` (``error.details`` = every check) when no synthetic check\nfinds an eligible candidate.",
+        "description": "Publish the draft as a new version (it becomes current; the config version is bumped).\n\nRefused with ``409`` when there is no draft or it equals the published config, ``400`` when it does not\nvalidate, and ``422 publish_checks_failed`` (``error.details`` = every check) when a required synthetic\ncheck finds no eligible candidate. Every check is required unless named in ``waive``.",
         "operationId": "publish_draft_admin_api_routes__route_id__publish_post",
         "parameters": [
           {
