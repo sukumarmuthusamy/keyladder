@@ -1,12 +1,12 @@
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "keyladder"
 version = "0.1.0.dev0"
 description = "One local address for all your AI API keys: when one free key runs out, Keyladder tries the next, and it never spends money you did not approve."
-readme = "README.md"
+dynamic = ["readme"] # README.md with absolute links for PyPI (see the fancy-pypi-readme hook below)
 license = "Apache-2.0"
 requires-python = ">=3.12"
 authors = [{ name = "Keyladder contributors" }]
@@ -39,6 +39,13 @@ dependencies = [
 [project.optional-dependencies]
 postgres = ["asyncpg>=0.32,<1"]
 
+[project.urls]
+Homepage = "https://github.com/sukumarmuthusamy/keyladder"
+Documentation = "https://github.com/sukumarmuthusamy/keyladder/tree/main/docs"
+Source = "https://github.com/sukumarmuthusamy/keyladder"
+Issues = "https://github.com/sukumarmuthusamy/keyladder/issues"
+Changelog = "https://github.com/sukumarmuthusamy/keyladder/blob/main/CHANGELOG.md"
+
 [project.scripts]
 keyladder = "keyladder.cli:main"
 
@@ -58,6 +65,24 @@ dev = [
   "types-PyYAML",
   "pytest-cov>=6",
 ]
+
+# PyPI shows README.md but cannot resolve its relative links and images. This hook rewrites them to absolute
+# GitHub URLs for the package metadata only; the README in the repository stays relative.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# images and media (src, srcset, href attributes): the raw files
+pattern = '(src|srcset|href)="((?:docs|examples)/[^"]+)"'
+replacement = '\1="https://raw.githubusercontent.com/sukumarmuthusamy/keyladder/main/\2"'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+# Markdown links to files and folders in the repository: their GitHub pages
+pattern = '\]\(((?:docs|evals|benchmarks|examples)/[^)\s]*|[A-Z][A-Za-z_]*(?:\.md)?)\)'
+replacement = '](https://github.com/sukumarmuthusamy/keyladder/blob/main/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/keyladder"]

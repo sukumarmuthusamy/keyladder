@@ -4,9 +4,13 @@ How a Keyladder release is cut, what the release pipeline does, and how anyone c
 published. The workflows are `.github/workflows/release.yml` (runs on version tags) and
 `.github/workflows/publish-pypi.yml` (manual, optional).
 
-> **Status.** Both workflows are linted (`actionlint` with `shellcheck`, and the GitHub workflow JSON
-> schema), but at the time of writing neither has run on GitHub: Actions is not available on the
-> account. Treat the first real release as the pipeline's first test, and read its logs.
+> **Status.** `ci.yml` runs on every push and pull request and is green. Both release workflows are linted
+> (`actionlint` with `shellcheck`, and the GitHub workflow JSON schema), and `release.yml` reuses `ci.yml`,
+> but the first real release is still the release jobs' first run: read its logs.
+
+The PyPI project page shows `README.md` with its relative links and images rewritten to absolute GitHub
+URLs at build time (`hatch-fancy-pypi-readme`, configured in `pyproject.toml`). Check the result with
+`uv build` and `uvx twine check dist/*` before a release.
 
 ## Cutting a release
 
