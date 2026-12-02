@@ -43,6 +43,7 @@ jobs:
     name: Release tag
     needs: ci # a manual run creates the tag only after CI passed, so a failed run leaves no stray tag
     runs-on: ubuntu-latest
+    timeout-minutes: 5 # a hung step (a stuck download) fails instead of running for hours
     permissions:
       contents: write # a manual run pushes the tag (a tag pushed with GITHUB_TOKEN starts no second run)
     outputs:
@@ -96,6 +97,7 @@ jobs:
     name: Python sdist and wheel
     needs: tag
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a hung step (a stuck download) fails instead of running for hours
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -139,6 +141,7 @@ jobs:
     name: Build and push the image by digest
     needs: [ci, dist]
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # a hung step (a stuck download) fails instead of running for hours
     permissions:
       contents: read
       packages: write
@@ -181,6 +184,7 @@ jobs:
     name: Vulnerability scan (Trivy)
     needs: image
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # a hung step (a stuck download) fails instead of running for hours
     # Read-only: the scanner never holds a token that can push images or sign attestations.
     permissions:
       contents: read
@@ -204,6 +208,7 @@ jobs:
     name: Tag, SBOM and attestations
     needs: [dist, image, scan]
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a hung step (a stuck download) fails instead of running for hours
     permissions:
       contents: read
       packages: write
@@ -268,6 +273,7 @@ jobs:
     name: GitHub Release
     needs: [tag, dist, image, publish]
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # a hung step (a stuck download) fails instead of running for hours
     permissions:
       contents: write
     steps:

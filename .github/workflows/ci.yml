@@ -23,6 +23,7 @@ jobs:
   python:
     name: Python ${{ matrix.python }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30 # a hung step (a stuck download) fails instead of running for hours
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +61,7 @@ jobs:
   postgres:
     name: Tests (PostgreSQL 16)
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a hung step (a stuck download) fails instead of running for hours
     services:
       postgres:
         image: postgres:16
@@ -87,6 +89,7 @@ jobs:
   web:
     name: Dashboard
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # a hung step (a stuck download) fails instead of running for hours
     defaults:
       run:
         working-directory: web
@@ -107,6 +110,7 @@ jobs:
   e2e:
     name: Dashboard end-to-end (Playwright, demo mode)
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a hung step (a stuck download) fails instead of running for hours
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -139,6 +143,7 @@ jobs:
   security:
     name: Security scans
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # a hung step (a stuck download) fails instead of running for hours
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -175,6 +180,7 @@ jobs:
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # a hung step (a stuck download) fails instead of running for hours
     permissions:
       contents: read
       pull-requests: read # the action lists a pull request's commits to scan only those
